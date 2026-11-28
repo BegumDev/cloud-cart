@@ -5,26 +5,28 @@ $qrUrl = '';
 $secret = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username  = trim($_POST['username'] ?? '');
     $full_name = trim($_POST['full_name'] ?? '');
     $email     = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL);
     $password  = $_POST['password'] ?? '';
 
-    if (!$full_name || !$email || strlen($password) < 8) {
+    if (!preg_match('/^[a-zA-Z0-9_-]{3,30}$/', $username)) {
+        $error = "Username must be 3–30 characters (letters, numbers, underscores, or hyphens).";
+    } elseif (!$full_name || !$email || strlen($password) < 8) {
         $error = "Please provide a valid name, email, and a password of at least 8 characters.";
     } else {
-        $stmt = $pdo->prepare("SELECT user_id FROM Users WHERE email = ?");
-        $stmt->execute([$email]);
+        $stmt = $pdo->prepare("SELECT user_id FROM Users WHERE email = ? OR username = ?");
+        $stmt->execute([$email, $username]);
 
         if ($stmt->fetch()) {
-            $error = "An account with this email already exists.";
+            $error = "That username or email is already taken.";
         } else {
             $hash = password_hash($password, PASSWORD_BCRYPT);
             $secret = generateTotpSecret();
-            // Principle of Least Privilege: all public registrations default to 'customer'
-            $insert = $pdo->prepare("INSERT INTO Users (full_name, email, password_hash, role, mfa_enabled, totp_secret) VALUES (?, ?, ?, 'customer', 1, ?)");
-            $insert->execute([$full_name, $email, $hash, $secret]);
+            $insert = $pdo->prepare("INSERT INTO Users (username, full_name, email, password_hash, role, mfa_enabled, totp_secret) VALUES (?, ?, ?, ?, 'customer', 1, ?)");
+            $insert->execute([$username, $full_name, $email, $hash, $secret]);
 
-            $otpauth = "otpauth://totp/" . rawurlencode("CloudCart:" . $email) . "?secret=" . $secret . "&issuer=" . rawurlencode("CloudCart");
+            $otpauth = "otpauth://totp/" . rawurlencode("CloudCart:" . $username) . "?secret=" . $secret . "&issuer=" . rawurlencode("CloudCart");
             $qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" . urlencode($otpauth);
         }
     }
@@ -54,6 +56,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <a href="login.php" class="btn btn-primary w-100 mt-2">Continue to Sign In</a>
         <?php else: ?>
             <form method="POST">
+                <div class="mb-3">
+                    <label class="form-label">Username</label>
+                    <input type="text" name="username" class="form-control" placeholder="e.g. admin or alex_tech" required>
+                </div>
                 <div class="mb-3">
                     <label class="form-label">Full Name</label>
                     <input type="text" name="full_name" class="form-control" required>
