@@ -31,52 +31,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
-?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>CloudCart – Register</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
-<div class="container mt-5" style="max-width: 480px;">
-    <div class="card shadow-sm p-4">
-        <h3 class="mb-3 text-primary">Create CloudCart Account</h3>
-        <?php if ($error): ?><div class="alert alert-danger"><?= htmlspecialchars($error) ?></div><?php endif; ?>
 
-        <?php if ($qrUrl): ?>
-            <div class="alert alert-success">
-                <strong>Account Created!</strong> Scan this QR code in <strong>Google Authenticator</strong> or <strong>Microsoft Authenticator</strong> before logging in:
-            </div>
-            <div class="text-center my-3">
-                <img src="<?= htmlspecialchars($qrUrl) ?>" alt="MFA QR Code" class="img-thumbnail p-2">
-                <p class="small text-muted mt-2 mb-0">Manual Setup Key: <code><?= htmlspecialchars($secret) ?></code></p>
-            </div>
-            <a href="login.php" class="btn btn-primary w-100 mt-2">Continue to Sign In</a>
-        <?php else: ?>
-            <form method="POST">
-                <div class="mb-3">
-                    <label class="form-label">Username</label>
-                    <input type="text" name="username" class="form-control" placeholder="e.g. admin or alex_tech" required>
+$pageTitle = 'CloudCart UK – Create Account';
+require_once 'header.php';
+?>
+<div class="container my-5 flex-grow-1 d-flex align-items-center justify-content-center">
+    <div class="card shadow-sm border-0 rounded-4 overflow-hidden" style="max-width: 480px; width: 100%;">
+        <div class="auth-banner p-4 text-center">
+            <i class="bi bi-person-plus text-info fs-1"></i>
+            <h4 class="fw-bold mt-2 mb-0">Create CloudCart UK Account</h4>
+            <p class="small text-light opacity-75 mb-0">Track orders, save wishlists &amp; checkout faster</p>
+        </div>
+        <div class="p-4 bg-white">
+            <?php if ($error): ?><div class="alert alert-danger small"><?= htmlspecialchars($error) ?></div><?php endif; ?>
+
+            <?php if ($qrUrl): ?>
+                <div class="alert alert-success small">
+                    <strong>Account Created!</strong> Scan this QR code in <strong>Google Authenticator</strong> or <strong>Microsoft Authenticator</strong> before signing in:
                 </div>
-                <div class="mb-3">
-                    <label class="form-label">Full Name</label>
-                    <input type="text" name="full_name" class="form-control" required>
+                <div class="text-center my-3">
+                    <img src="<?= htmlspecialchars($qrUrl) ?>" alt="MFA QR Code" class="img-thumbnail p-2">
+                    <p class="small text-muted mt-2 mb-0">Manual Setup Key: <code><?= htmlspecialchars($secret) ?></code></p>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label">Email Address</label>
-                    <input type="email" name="email" class="form-control" required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Password (min 8 chars)</label>
-                    <input type="password" name="password" class="form-control" required minlength="8">
-                </div>
-                <button type="submit" class="btn btn-primary w-100">Create Customer Account</button>
-            </form>
-            <p class="mt-3 text-center mb-0">Already have an account? <a href="login.php">Sign In</a></p>
-        <?php endif; ?>
+                <a href="login.php" class="btn btn-dark w-100 fw-semibold py-2 mt-2">Continue to Sign In</a>
+            <?php else: ?>
+                <form method="POST">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Username</label>
+                        <input type="text" name="username" class="form-control" placeholder="e.g. alex_tech" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Full Name</label>
+                        <input type="text" name="full_name" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Email Address</label>
+                        <input type="email" name="email" class="form-control" required>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold small">Password (min 8 chars)</label>
+                        <input type="password" name="password" class="form-control" required minlength="8">
+                    </div>
+                    <button type="submit" class="btn btn-dark w-100 fw-semibold py-2">Create Customer Account</button>
+                </form>
+                <p class="mt-3 text-center small mb-0">Already have an account? <a href="login.php" class="fw-semibold text-decoration-none">Sign In</a></p>
+            <?php endif; ?>
+        </div>
     </div>
 </div>
-</body>
-</html>
+<?php require_once 'footer.php'; ?>

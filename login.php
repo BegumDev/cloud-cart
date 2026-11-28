@@ -24,32 +24,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = "Invalid username/email or password.";
     }
 }
+
+$pageTitle = 'CloudCart UK – Sign In';
+require_once 'header.php';
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>CloudCart – Sign In</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
-<div class="container mt-5" style="max-width: 450px;">
-    <div class="card shadow-sm p-4">
-        <h3 class="mb-3 text-primary">Sign In to CloudCart</h3>
-        <?php if ($error): ?><div class="alert alert-danger"><?= htmlspecialchars($error) ?></div><?php endif; ?>
-        <form method="POST">
-            <div class="mb-3">
-                <label class="form-label">Username or Email</label>
-                <input type="text" name="login_id" class="form-control" placeholder="Enter username or email" required autofocus>
-            </div>
-            <div class="mb-3">
-                <label class="form-label">Password</label>
-                <input type="password" name="password" class="form-control" required>
-            </div>
-            <button type="submit" class="btn btn-primary w-100">Continue to 2FA</button>
-        </form>
-        <p class="mt-3 text-center mb-0">New to CloudCart? <a href="register.php">Create an Account</a></p>
+<div class="container my-5 flex-grow-1 d-flex align-items-center justify-content-center">
+    <div class="card shadow-sm border-0 rounded-4 overflow-hidden" style="max-width: 440px; width: 100%;">
+        <div class="auth-banner p-4 text-center">
+            <i class="bi bi-shield-lock text-info fs-1"></i>
+            <h4 class="fw-bold mt-2 mb-0">Sign In to CloudCart UK</h4>
+            <p class="small text-light opacity-75 mb-0">Protected by Two-Factor Authentication</p>
+        </div>
+        <div class="p-4 bg-white">
+            <?php if ($error): ?><div class="alert alert-danger small"><?= htmlspecialchars($error) ?></div><?php endif; ?>
+            <form method="POST">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Username or Email</label>
+                    <input type="text" name="login_id" class="form-control" placeholder="Enter username or email" required autofocus>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-semibold small">Password</label>
+                    <input type="password" name="password" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-dark w-100 fw-semibold py-2">Continue to 2FA <i class="bi bi-arrow-right ms-1"></i></button>
+            </form>
+            <p class="mt-3 text-center small mb-0">New to CloudCart UK? <a href="register.php" class="fw-semibold text-decoration-none">Create an Account</a></p>
+        </div>
     </div>
 </div>
-</body>
-</html>
+<?php require_once 'footer.php'; ?>

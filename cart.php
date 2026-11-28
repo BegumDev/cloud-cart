@@ -29,22 +29,11 @@ $orderPlaced = ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_ord
 if ($orderPlaced) {
     $_SESSION['cart'] = [];
 }
-?>
-<!DOCTYPE html>
-<html lang="en-GB">
-<head>
-    <meta charset="UTF-8">
-    <title>CloudCart UK – Shopping Basket</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-</head>
-<body class="bg-light">
-<nav class="navbar navbar-dark bg-dark px-4 py-3">
-    <a class="navbar-brand fw-bold" href="index.php"><i class="bi bi-cpu text-info me-2"></i>CloudCart <span class="badge bg-secondary fs-6 fw-normal">UK</span></a>
-    <a href="index.php" class="btn btn-outline-light btn-sm"><i class="bi bi-arrow-left me-1"></i>Continue Shopping</a>
-</nav>
 
-<div class="container my-5">
+$pageTitle = 'CloudCart UK – Shopping Basket';
+require_once 'header.php';
+?>
+<div class="container my-5 flex-grow-1">
     <?php if ($orderPlaced): ?>
         <div class="card p-5 text-center shadow-sm border-0">
             <i class="bi bi-check-circle-fill text-success display-4 mb-3"></i>
@@ -121,12 +110,11 @@ if ($orderPlaced) {
                             </button>
                         </form>
                     <?php else: ?>
-                        <a href="login.php" class="btn btn-primary w-100 fw-semibold">Sign In to Checkout</a>
+                        <a href="login.php" class="btn btn-dark w-100 fw-semibold">Sign In to Checkout</a>
                     <?php endif; ?>
                 </div>
             </div>
         </div>
     <?php endif; ?>
 </div>
-</body>
-</html>
+<?php require_once 'footer.php'; ?>
