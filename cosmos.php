@@ -35,7 +35,7 @@ class CosmosClient {
             "Authorization: $auth",
             "x-ms-date: $date",
             "x-ms-version: 2018-12-31",
-            "Content-Type: application/json"
+            
         ], $extraHeaders);
 
         $ch = curl_init($this->endpoint . $path);
@@ -85,7 +85,7 @@ class CosmosClient {
 
         return $this->request('POST', $path, 'docs', $resId, json_encode($product), [
             "x-ms-documentdb-partitionkey: $pk",
-            "x-ms-documentdb-is-upsert: True"
+            "x-ms-documentdb-is-upsert: True", "Content-Type: application/json"
         ]);
     }
 
