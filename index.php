@@ -8,6 +8,7 @@ $allProducts = $cosmos->getAllProducts();
 
 $search   = trim($_GET['q'] ?? '');
 $category = trim($_GET['category'] ?? 'All');
+$isAdmin  = (($_SESSION['role'] ?? '') === 'admin');
 
 $products = array_filter($allProducts, function ($p) use ($search, $category) {
     $matchesCat = ($category === 'All' || strcasecmp($p['category'] ?? '', $category) === 0);
@@ -16,7 +17,7 @@ $products = array_filter($allProducts, function ($p) use ($search, $category) {
 });
 
 $wishlistIds = [];
-if (isset($_SESSION['user_id'])) {
+if (isset($_SESSION['user_id']) && !$isAdmin) {
     $stmt = $pdo->prepare("SELECT product_id FROM Wishlist WHERE user_id = ?");
     $stmt->execute([$_SESSION['user_id']]);
     $wishlistIds = array_column($stmt->fetchAll(), 'product_id');
@@ -74,7 +75,7 @@ require_once 'header.php';
                     <div class="position-relative">
                         <img src="<?= htmlspecialchars($p['image'] ?? '') ?>" class="card-img-top product-img" alt="<?= htmlspecialchars($p['name']) ?>">
                         <span class="badge bg-dark position-absolute top-0 start-0 m-3"><?= htmlspecialchars($p['category']) ?></span>
-                        <?php if (isset($_SESSION['user_id'])): ?>
+                        <?php if (isset($_SESSION['user_id']) && !$isAdmin): ?>
                             <form method="POST" action="wishlist_action.php" class="position-absolute top-0 end-0 m-2">
                                 <input type="hidden" name="product_id" value="<?= htmlspecialchars($p['id']) ?>">
                                 <input type="hidden" name="category" value="<?= htmlspecialchars($p['category']) ?>">
@@ -104,7 +105,11 @@ require_once 'header.php';
                                 <?php endif; ?>
                             </div>
 
-                            <?php if ($stock > 0): ?>
+                            <?php if ($isAdmin): ?>
+                                <a href="admin.php" class="btn btn-outline-dark w-100 btn-sm fw-semibold">
+                                    <i class="bi bi-pencil-square me-1"></i>Manage in Admin Portal
+                                </a>
+                            <?php elseif ($stock > 0): ?>
                                 <form method="POST" action="cart_action.php">
                                     <input type="hidden" name="action" value="add">
                                     <input type="hidden" name="product_id" value="<?= htmlspecialchars($p['id']) ?>">
