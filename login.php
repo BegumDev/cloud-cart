@@ -3,26 +3,25 @@ require_once 'db.php';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email    = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL);
-    $password = $_POST['password'] ?? '';
+    $loginInput = trim($_POST['login_id'] ?? '');
+    $password   = $_POST['password'] ?? '';
 
-    $stmt = $pdo->prepare("SELECT * FROM Users WHERE email = ?");
-    $stmt->execute([$email]);
+    $stmt = $pdo->prepare("SELECT * FROM Users WHERE username = ? OR email = ?");
+    $stmt->execute([$loginInput, $loginInput]);
     $user = $stmt->fetch();
 
     if ($user && password_verify($password, $user['password_hash'])) {
-        // If an older test account lacks a TOTP secret, generate one automatically
         if (empty($user['totp_secret'])) {
             $newSecret = generateTotpSecret();
             $pdo->prepare("UPDATE Users SET totp_secret = ? WHERE user_id = ?")->execute([$newSecret, $user['user_id']]);
             $_SESSION['setup_totp_secret'] = $newSecret;
-            $_SESSION['setup_totp_email']  = $user['email'];
+            $_SESSION['setup_totp_email']  = $user['username'];
         }
         $_SESSION['pending_mfa_user_id'] = $user['user_id'];
         header("Location: verify_mfa.php");
         exit();
     } else {
-        $error = "Invalid email or password.";
+        $error = "Invalid username/email or password.";
     }
 }
 ?>
@@ -40,8 +39,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php if ($error): ?><div class="alert alert-danger"><?= htmlspecialchars($error) ?></div><?php endif; ?>
         <form method="POST">
             <div class="mb-3">
-                <label class="form-label">Email Address</label>
-                <input type="email" name="email" class="form-control" required>
+                <label class="form-label">Username or Email</label>
+                <input type="text" name="login_id" class="form-control" placeholder="Enter username or email" required autofocus>
             </div>
             <div class="mb-3">
                 <label class="form-label">Password</label>
