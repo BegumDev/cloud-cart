@@ -1,10 +1,10 @@
 <?php
-// Lightweight Azure Cosmos DB NoSQL REST API Client (PHP 8 + cURL)
 class CosmosClient {
     private string $endpoint;
     private string $key;
     private string $db = 'cloud-cart-catalog';
     private string $container = 'products';
+    public ?string $lastError = null;
 
     public function __construct() {
         $this->endpoint = rtrim((string)getenv('COSMOS_ENDPOINT'), '/');
@@ -52,10 +52,12 @@ class CosmosClient {
 
         $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErr  = curl_error($ch);
         curl_close($ch);
 
         if ($httpCode >= 400 || $response === false) {
-            error_log("Cosmos DB Error ($httpCode) on $verb $path: $response");
+            $this->lastError = "HTTP $httpCode ($curlErr): $response";
+            error_log("Cosmos DB Error on $verb $path: " . $this->lastError);
             return ['_error' => $httpCode, '_raw' => $response];
         }
 
@@ -65,7 +67,7 @@ class CosmosClient {
     public function getAllProducts(): array {
         $resId = "dbs/{$this->db}/colls/{$this->container}";
         $path  = "/$resId/docs";
-        $payload = json_encode(['query' => 'SELECT * FROM c ORDER BY c._ts DESC']);
+        $payload = json_encode(['query' => 'SELECT * FROM c']);
 
         $res = $this->request('POST', $path, 'docs', $resId, $payload, [
             'Content-Type: application/query+json',
@@ -100,7 +102,9 @@ class CosmosClient {
     }
 
     public function seedSampleTechProducts(): void {
-        if (!$this->isConfigured() || count($this->getAllProducts()) > 0) return;
+        if (!$this->isConfigured()) return;
+        $existing = $this->getAllProducts();
+        if ($this->lastError !== null || count($existing) > 0) return;
 
         $samples = [
             [
@@ -164,4 +168,3 @@ class CosmosClient {
         }
     }
 }
-?>

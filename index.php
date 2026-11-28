@@ -80,7 +80,7 @@ if (isset($_SESSION['user_id'])) {
 
     <div class="d-flex flex-wrap gap-2 mb-4">
         <?php foreach ($categories as $cat): ?>
-            <a href="?category=<?= urlencode($cat) ?>&q=<?= urlencode($search) ?>"
+            <a href="?category=<?= urlencode($cat) ?>"
                class="btn cat-pill <?= $category === $cat ? 'btn-dark' : 'btn-white bg-white border' ?>">
                 <?= htmlspecialchars($cat) ?>
             </a>
@@ -91,7 +91,7 @@ if (isset($_SESSION['user_id'])) {
         <div class="alert alert-warning">
             <strong>Cosmos DB Not Connected:</strong> Please add <code>COSMOS_ENDPOINT</code> and <code>COSMOS_KEY</code> in Azure App Service Environment Variables.
         </div>
-    <?php elseif (empty($products)): ?>
+    <?php elseif ($cosmos->lastError): ?><div class="alert alert-danger"><strong>Cosmos DB Error:</strong> <?= htmlspecialchars($cosmos->lastError) ?></div><?php elseif (empty($products)): ?>
         <div class="alert alert-secondary text-center py-5">
             <h5>No tech products matched your filter.</h5>
             <a href="index.php" class="btn btn-outline-dark btn-sm mt-2">Reset Filters</a>
