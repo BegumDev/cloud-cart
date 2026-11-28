@@ -27,34 +27,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'specs'    => $specs,
                 'image'    => $image
             ]);
-            $msg = "Product '$name' saved to Azure Cosmos DB!";
+            $msg = "Product '$name' updated in store inventory!";
         }
     } elseif ($action === 'delete') {
         $id       = $_POST['id'] ?? '';
         $category = $_POST['category'] ?? '';
         if ($id && $category && $cosmos->deleteProduct($id, $category)) {
-            $msg = "Product removed from Azure Cosmos DB.";
+            $msg = "Product removed from store inventory.";
         }
+    } elseif ($action === 'reseed_uk') {
+        $cosmos->seedSampleTechProducts(true);
+        $msg = "UK (£ GBP) product catalogue refreshed!";
     }
 }
 
 $products = $cosmos->getAllProducts();
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
     <meta charset="UTF-8">
-    <title>CloudCart – Admin Inventory Portal</title>
+    <title>CloudCart UK – Inventory Management</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
 </head>
 <body class="bg-light">
 <nav class="navbar navbar-dark bg-dark px-4 py-3">
-    <a class="navbar-brand fw-bold" href="admin.php"><i class="bi bi-shield-lock text-warning me-2"></i>CloudCart Admin</a>
-    <div>
-        <span class="text-warning me-3 small">Admin: <?= htmlspecialchars($_SESSION['full_name']) ?></span>
-        <a href="index.php" class="btn btn-outline-light btn-sm me-2">View Storefront</a>
-        <a href="logout.php" class="btn btn-danger btn-sm">Logout</a>
+    <a class="navbar-brand fw-bold" href="admin.php"><i class="bi bi-shield-lock text-warning me-2"></i>CloudCart UK Admin</a>
+    <div class="d-flex align-items-center gap-2">
+        <form method="POST" class="d-inline">
+            <input type="hidden" name="action" value="reseed_uk">
+            <button type="submit" class="btn btn-outline-info btn-sm"><i class="bi bi-arrow-repeat me-1"></i>Sync UK Catalogue (£)</button>
+        </form>
+        <a href="index.php" class="btn btn-outline-light btn-sm">View Storefront</a>
+        <a href="logout.php" class="btn btn-danger btn-sm">Sign Out</a>
     </div>
 </nav>
 
@@ -63,12 +69,12 @@ $products = $cosmos->getAllProducts();
 
     <div class="row g-4">
         <div class="col-lg-4">
-            <div class="card shadow-sm p-4">
-                <h5 class="fw-bold mb-3">Add / Update Tech Product</h5>
+            <div class="card shadow-sm border-0 p-4">
+                <h5 class="fw-bold mb-3">Add / Update Product</h5>
                 <form method="POST">
                     <input type="hidden" name="action" value="upsert">
                     <div class="mb-2">
-                        <label class="form-label small">Product ID (leave blank for new)</label>
+                        <label class="form-label small">Product SKU / ID (blank for auto)</label>
                         <input type="text" name="id" class="form-control form-control-sm" placeholder="e.g. prod-macbook-pro-16">
                     </div>
                     <div class="mb-2">
@@ -76,7 +82,7 @@ $products = $cosmos->getAllProducts();
                         <input type="text" name="name" class="form-control form-control-sm" required>
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small">Category (Partition Key)</label>
+                        <label class="form-label small">Department</label>
                         <select name="category" class="form-select form-select-sm">
                             <option value="Laptops">Laptops</option>
                             <option value="Audio">Audio</option>
@@ -86,7 +92,7 @@ $products = $cosmos->getAllProducts();
                     </div>
                     <div class="row g-2 mb-2">
                         <div class="col">
-                            <label class="form-label small">Price ($)</label>
+                            <label class="form-label small">Price (£ GBP inc. VAT)</label>
                             <input type="number" step="0.01" name="price" class="form-control form-control-sm" required>
                         </div>
                         <div class="col">
@@ -95,29 +101,29 @@ $products = $cosmos->getAllProducts();
                         </div>
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small">Key Specs</label>
+                        <label class="form-label small">Technical Specifications</label>
                         <input type="text" name="specs" class="form-control form-control-sm" placeholder="CPU • RAM • Display..." required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label small">Image URL</label>
+                        <label class="form-label small">Product Image URL</label>
                         <input type="url" name="image" class="form-control form-control-sm" placeholder="https://...">
                     </div>
-                    <button type="submit" class="btn btn-primary w-100 btn-sm fw-semibold">Save to Cosmos DB</button>
+                    <button type="submit" class="btn btn-dark w-100 btn-sm fw-semibold">Save Product</button>
                 </form>
             </div>
         </div>
 
         <div class="col-lg-8">
-            <div class="card shadow-sm p-4">
-                <h5 class="fw-bold mb-3">Live Cosmos DB Inventory (<?= count($products) ?> items)</h5>
+            <div class="card shadow-sm border-0 p-4">
+                <h5 class="fw-bold mb-3">Live Store Inventory (<?= count($products) ?> items)</h5>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle small">
                         <thead class="table-dark">
                             <tr>
-                                <th>ID</th>
+                                <th>SKU</th>
                                 <th>Product</th>
-                                <th>Category</th>
-                                <th>Price</th>
+                                <th>Department</th>
+                                <th>Price (GBP)</th>
                                 <th>Stock</th>
                                 <th>Action</th>
                             </tr>
@@ -128,10 +134,10 @@ $products = $cosmos->getAllProducts();
                                 <td><code><?= htmlspecialchars($p['id']) ?></code></td>
                                 <td class="fw-semibold"><?= htmlspecialchars($p['name']) ?></td>
                                 <td><span class="badge bg-secondary"><?= htmlspecialchars($p['category']) ?></span></td>
-                                <td>$<?= number_format((float)$p['price'], 2) ?></td>
+                                <td>£<?= number_format((float)$p['price'], 2) ?></td>
                                 <td><?= (int)$p['stock'] ?></td>
                                 <td>
-                                    <form method="POST" class="d-inline" onsubmit="return confirm('Delete this product from Cosmos DB?');">
+                                    <form method="POST" class="d-inline" onsubmit="return confirm('Remove this item from the store?');">
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="id" value="<?= htmlspecialchars($p['id']) ?>">
                                         <input type="hidden" name="category" value="<?= htmlspecialchars($p['category']) ?>">
