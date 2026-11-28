@@ -35,6 +35,7 @@ require_once 'header.php';
         <div class="d-flex flex-column gap-4">
             <?php foreach ($orders as $ord):
                 $lineItems = $itemsByOrder[$ord['order_id']] ?? [];
+                $stage = (int)($ord['tracking_stage'] ?? 1);
             ?>
             <div class="card shadow-sm border-0 rounded-4 overflow-hidden">
                 <div class="card-header bg-dark text-white d-flex flex-wrap justify-content-between align-items-center py-3 px-4 gap-2">
@@ -43,16 +44,21 @@ require_once 'header.php';
                         <code class="text-info fw-bold fs-6"><?= htmlspecialchars($ord['order_ref']) ?></code>
                     </div>
                     <div>
-                        <span class="small text-secondary text-uppercase d-block">Order Date</span>
-                        <span class="small"><?= date('d M Y, H:i', strtotime($ord['created_at'])) ?> UTC</span>
+                        <span class="small text-secondary text-uppercase d-block">Courier Tracking</span>
+                        <span class="small fw-semibold"><?= htmlspecialchars($ord['tracking_number'] ?: 'Allocating...') ?></span>
                     </div>
                     <div>
                         <span class="small text-secondary text-uppercase d-block">Delivery Address</span>
                         <span class="small"><?= htmlspecialchars($ord['shipping_address']) ?>, <?= htmlspecialchars($ord['postcode']) ?></span>
                     </div>
-                    <div class="text-end">
-                        <span class="badge bg-success mb-1"><?= htmlspecialchars($ord['status']) ?></span>
-                        <div class="fw-bold">Total: £<?= number_format((float)$ord['total_gbp'], 2) ?></div>
+                    <div class="text-end d-flex align-items-center gap-3">
+                        <div>
+                            <span class="badge <?= $stage >= 5 ? 'bg-success' : 'bg-info text-dark' ?> mb-1"><?= htmlspecialchars($ord['status']) ?></span>
+                            <div class="fw-bold">Total: £<?= number_format((float)$ord['total_gbp'], 2) ?></div>
+                        </div>
+                        <a href="track.php?ref=<?= urlencode($ord['order_ref']) ?>" class="btn btn-outline-info btn-sm fw-semibold">
+                            <i class="bi bi-geo-alt-fill me-1"></i>Track Parcel
+                        </a>
                     </div>
                 </div>
                 <div class="card-body p-4">
@@ -79,8 +85,8 @@ require_once 'header.php';
                         </tbody>
                     </table>
                     <div class="text-end text-muted small mt-3 pt-2 border-top">
+                        Last Scan: <?= htmlspecialchars($ord['last_scan_location'] ?? 'UK Fulfillment Centre') ?> &bull;
                         Subtotal: £<?= number_format((float)$ord['subtotal'], 2) ?> &bull;
-                        Delivery: £<?= number_format((float)$ord['delivery_fee'], 2) ?> &bull;
                         Includes UK VAT (20%): £<?= number_format((float)$ord['vat_amount'], 2) ?>
                     </div>
                 </div>

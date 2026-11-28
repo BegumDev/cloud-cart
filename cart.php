@@ -1,6 +1,7 @@
 <?php
 require_once 'db.php';
 require_once 'cosmos.php';
+require_once 'fulfillment_client.php';
 
 $cosmos = new CosmosClient();
 $allProducts = $cosmos->getAllProducts();
@@ -53,8 +54,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
             $orderRef = 'CC-' . strtoupper(bin2hex(random_bytes(3))) . '-' . date('y');
 
             $ordStmt = $pdo->prepare("
-                INSERT INTO Orders (order_ref, user_id, shipping_address, postcode, subtotal, delivery_fee, vat_amount, total_gbp)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO Orders (order_ref, user_id, shipping_address, postcode, subtotal, delivery_fee, vat_amount, total_gbp, status, tracking_stage)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Order Confirmed', 1)
             ");
             $ordStmt->execute([
                 $orderRef,
@@ -94,8 +95,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
 
             $pdo->commit();
             $_SESSION['cart'] = [];
+
+            // Trigger Serverless Python Azure Function to assign Royal Mail tracking & initialize fulfillment
+            $funcResult = triggerOrderFulfillment($orderRef, 'init');
+
             $confirmedOrder = [
                 'ref'      => $orderRef,
+                'tracking' => $funcResult['tracking_number'] ?? 'Pending Courier Allocation',
                 'total'    => $grandTotal,
                 'address'  => $address,
                 'postcode' => $postcode
@@ -119,14 +125,17 @@ require_once 'header.php';
         <div class="card p-5 text-center shadow-sm border-0 rounded-4 mx-auto" style="max-width: 620px;">
             <i class="bi bi-check-circle-fill text-success display-4 mb-3"></i>
             <h3 class="fw-bold">Order Confirmed!</h3>
-            <p class="text-muted mb-2">Order Reference: <code class="fs-6 fw-bold"><?= htmlspecialchars($confirmedOrder['ref']) ?></code></p>
+            <p class="text-muted mb-1">Order Reference: <code class="fs-6 fw-bold"><?= htmlspecialchars($confirmedOrder['ref']) ?></code></p>
+            <p class="text-muted mb-3">Royal Mail Tracking: <span class="badge bg-dark fs-6"><?= htmlspecialchars($confirmedOrder['tracking']) ?></span></p>
             <p class="text-muted small mb-4">
                 Total Paid: <strong>£<?= number_format($confirmedOrder['total'], 2) ?></strong> (inc. VAT)<br>
                 Delivering to: <?= htmlspecialchars($confirmedOrder['address']) ?>, <strong><?= htmlspecialchars($confirmedOrder['postcode']) ?></strong>
             </p>
             <div class="d-flex justify-content-center gap-2">
-                <a href="orders.php" class="btn btn-dark px-4">View My Orders</a>
-                <a href="index.php" class="btn btn-outline-secondary px-4">Continue Shopping</a>
+                <a href="track.php?ref=<?= urlencode($confirmedOrder['ref']) ?>" class="btn btn-info fw-semibold px-4">
+                    <i class="bi bi-truck me-1"></i>Track Parcel Live
+                </a>
+                <a href="orders.php" class="btn btn-dark px-4">My Orders</a>
             </div>
         </div>
     <?php elseif (empty($items)): ?>
