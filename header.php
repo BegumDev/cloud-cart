@@ -87,6 +87,8 @@ if (isset($_SESSION['user_id']) && !$isAdmin && isset($pdo)) {
 
                 <?php elseif (isset($_SESSION['user_id'])): ?>
                     <!-- Customer Controls -->
+                    <a href="orders.php" class="btn btn-outline-light btn-sm"><i class="bi bi-box-seam me-1"></i>Orders</a>
+                    <a href="orders.php" class="btn btn-outline-light btn-sm"><i class="bi bi-box-seam me-1"></i>Orders</a>
                     <a href="wishlist.php" class="btn btn-outline-light btn-sm">
                         <i class="bi bi-heart-fill text-danger me-1"></i>Wishlist
                         <?php if ($wishlistCount > 0): ?>
@@ -104,6 +106,8 @@ if (isset($_SESSION['user_id']) && !$isAdmin && isset($pdo)) {
                             <i class="bi bi-person-circle me-1"></i><?= htmlspecialchars($_SESSION['full_name']) ?>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="orders.php"><i class="bi bi-box-seam me-2"></i>My Orders</a></li>
+                            <li><a class="dropdown-item" href="orders.php"><i class="bi bi-box-seam me-2"></i>My Orders</a></li>
                             <li><a class="dropdown-item" href="wishlist.php"><i class="bi bi-heart me-2"></i>My Wishlist</a></li>
                             <li><a class="dropdown-item" href="cart.php"><i class="bi bi-bag me-2"></i>My Basket</a></li>
                             <li><hr class="dropdown-divider"></li>
