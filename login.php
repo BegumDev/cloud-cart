@@ -11,13 +11,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $user = $stmt->fetch();
 
     if ($user && password_verify($password, $user['password_hash'])) {
-        $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $update = $pdo->prepare("UPDATE Users SET mfa_code = ?, mfa_expires_at = DATEADD(MINUTE, 5, GETUTCDATE()) WHERE user_id = ?");
-        $update->execute([$otp, $user['user_id']]);
-
+        // If an older test account lacks a TOTP secret, generate one automatically
+        if (empty($user['totp_secret'])) {
+            $newSecret = generateTotpSecret();
+            $pdo->prepare("UPDATE Users SET totp_secret = ? WHERE user_id = ?")->execute([$newSecret, $user['user_id']]);
+            $_SESSION['setup_totp_secret'] = $newSecret;
+            $_SESSION['setup_totp_email']  = $user['email'];
+        }
         $_SESSION['pending_mfa_user_id'] = $user['user_id'];
-        $_SESSION['demo_mfa_preview']    = $otp;
-
         header("Location: verify_mfa.php");
         exit();
     } else {
@@ -46,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <label class="form-label">Password</label>
                 <input type="password" name="password" class="form-control" required>
             </div>
-            <button type="submit" class="btn btn-primary w-100">Continue to MFA</button>
+            <button type="submit" class="btn btn-primary w-100">Continue to 2FA</button>
         </form>
         <p class="mt-3 text-center mb-0">New to CloudCart? <a href="register.php">Create an Account</a></p>
     </div>
