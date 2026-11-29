@@ -23,7 +23,7 @@ if (isset($_SESSION['user_id']) && !$isAdmin) {
     $wishlistIds = array_column($stmt->fetchAll(), 'product_id');
 }
 
-$pageTitle = 'CloudCart UK – Flagship Computing & Tech Store';
+$pageTitle = 'CloudCart – Flagship Computing & Tech Store';
 require_once 'header.php';
 ?>
 <div class="container my-4 flex-grow-1">
@@ -67,13 +67,16 @@ require_once 'header.php';
     <?php else: ?>
         <div class="row g-4">
             <?php foreach ($products as $p):
-                $inWish = in_array($p['id'], $wishlistIds, true);
-                $stock  = (int)($p['stock'] ?? 0);
+                $inWish  = in_array($p['id'], $wishlistIds, true);
+                $stock   = (int)($p['stock'] ?? 0);
+                $prodUrl = 'product.php?id=' . urlencode($p['id']) . '&category=' . urlencode($p['category']);
             ?>
             <div class="col-md-6 col-lg-4">
                 <div class="card product-card h-100 shadow-sm">
-                    <div class="position-relative">
-                        <img src="<?= htmlspecialchars($p['image'] ?? '') ?>" class="card-img-top product-img" alt="<?= htmlspecialchars($p['name']) ?>">
+                    <div class="position-relative overflow-hidden">
+                        <a href="<?= $prodUrl ?>">
+                            <img src="<?= htmlspecialchars($p['image'] ?? '') ?>" class="card-img-top product-img" alt="<?= htmlspecialchars($p['name']) ?>">
+                        </a>
                         <span class="badge bg-dark position-absolute top-0 start-0 m-3"><?= htmlspecialchars($p['category']) ?></span>
                         <?php if (isset($_SESSION['user_id']) && !$isAdmin): ?>
                             <form method="POST" action="wishlist_action.php" class="position-absolute top-0 end-0 m-2">
@@ -87,7 +90,9 @@ require_once 'header.php';
                         <?php endif; ?>
                     </div>
                     <div class="card-body d-flex flex-column">
-                        <h5 class="card-title fw-bold mb-1"><?= htmlspecialchars($p['name']) ?></h5>
+                        <h5 class="card-title fw-bold mb-1">
+                            <a href="<?= $prodUrl ?>" class="product-link"><?= htmlspecialchars($p['name']) ?></a>
+                        </h5>
                         <p class="text-muted small mb-3"><?= htmlspecialchars($p['specs'] ?? '') ?></p>
 
                         <div class="mt-auto pt-3 border-top">
@@ -105,22 +110,27 @@ require_once 'header.php';
                                 <?php endif; ?>
                             </div>
 
-                            <?php if ($isAdmin): ?>
-                                <a href="admin.php" class="btn btn-outline-dark w-100 btn-sm fw-semibold">
-                                    <i class="bi bi-pencil-square me-1"></i>Manage in Admin Portal
+                            <div class="d-flex gap-2">
+                                <a href="<?= $prodUrl ?>" class="btn btn-outline-secondary btn-sm fw-semibold px-3 d-flex align-items-center">
+                                    Details
                                 </a>
-                            <?php elseif ($stock > 0): ?>
-                                <form method="POST" action="cart_action.php">
-                                    <input type="hidden" name="action" value="add">
-                                    <input type="hidden" name="product_id" value="<?= htmlspecialchars($p['id']) ?>">
-                                    <input type="hidden" name="redirect" value="index.php?category=<?= urlencode($category) ?>&q=<?= urlencode($search) ?>">
-                                    <button type="submit" class="btn btn-dark w-100 fw-semibold">
-                                        <i class="bi bi-bag-plus me-1"></i>Add to Basket
-                                    </button>
-                                </form>
-                            <?php else: ?>
-                                <button class="btn btn-outline-secondary w-100" disabled>Currently Unavailable</button>
-                            <?php endif; ?>
+                                <?php if ($isAdmin): ?>
+                                    <a href="admin.php" class="btn btn-outline-dark flex-grow-1 btn-sm fw-semibold">
+                                        <i class="bi bi-pencil-square me-1"></i>Manage
+                                    </a>
+                                <?php elseif ($stock > 0): ?>
+                                    <form method="POST" action="cart_action.php" class="flex-grow-1">
+                                        <input type="hidden" name="action" value="add">
+                                        <input type="hidden" name="product_id" value="<?= htmlspecialchars($p['id']) ?>">
+                                        <input type="hidden" name="redirect" value="index.php?category=<?= urlencode($category) ?>&q=<?= urlencode($search) ?>">
+                                        <button type="submit" class="btn btn-dark w-100 btn-sm fw-semibold py-2">
+                                            <i class="bi bi-bag-plus me-1"></i>Add to Basket
+                                        </button>
+                                    </form>
+                                <?php else: ?>
+                                    <button class="btn btn-outline-secondary flex-grow-1 btn-sm" disabled>Unavailable</button>
+                                <?php endif; ?>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -12,6 +12,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'add' && $productId !== '') {
         $_SESSION['cart'][$productId] = ($_SESSION['cart'][$productId] ?? 0) + 1;
+    } elseif ($action === 'set_add' && $productId !== '') {
+        $addQty = max(1, (int)($_POST['qty'] ?? 1));
+        $_SESSION['cart'][$productId] = ($_SESSION['cart'][$productId] ?? 0) + $addQty;
     } elseif ($action === 'update' && $productId !== '') {
         $qty = max(0, (int)($_POST['qty'] ?? 0));
         if ($qty === 0) {

@@ -1,6 +1,6 @@
 <?php
 require_once 'db.php';
-$pageTitle   = $pageTitle ?? 'CloudCart UK – Flagship Computing & Tech Store';
+$pageTitle   = $pageTitle ?? 'CloudCart – Flagship Computing & Tech Store';
 $activeCat   = $category ?? '';
 $categories  = ['All', 'Laptops', 'Audio', 'Monitors', 'Accessories'];
 $isAdmin     = (($_SESSION['role'] ?? '') === 'admin');
@@ -30,6 +30,10 @@ if (isset($_SESSION['user_id']) && !$isAdmin && isset($pdo)) {
         body { background-color: #f8fafc; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #0f172a; }
         .top-promo { background: #0284c7; color: #fff; font-size: 0.82rem; letter-spacing: 0.2px; }
         .main-header { background: #0f172a; }
+        .brand-logo { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.6px; color: #fff; text-decoration: none; display: inline-flex; align-items: center; gap: 0.65rem; }
+        .brand-logo:hover { color: #f8fafc; }
+        .brand-icon-box { width: 42px; height: 42px; border-radius: 11px; background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%); display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35); }
+        .brand-accent { color: #38bdf8; }
         .sub-nav { background: #1e293b; border-top: 1px solid rgba(255,255,255,0.08); border-bottom: 1px solid rgba(255,255,255,0.08); }
         .sub-nav .nav-link { color: #cbd5e1; font-weight: 500; font-size: 0.92rem; padding: 0.55rem 1rem; border-radius: 6px; white-space: nowrap; }
         .sub-nav .nav-link:hover, .sub-nav .nav-link.active { color: #fff; background: rgba(255,255,255,0.12); }
@@ -37,7 +41,10 @@ if (isset($_SESSION['user_id']) && !$isAdmin && isset($pdo)) {
         .auth-banner { background: linear-gradient(125deg, #0f172a 0%, #0369a1 100%); color: white; }
         .product-card { border: 1px solid #e2e8f0; border-radius: 14px; transition: transform 0.2s, box-shadow 0.2s; overflow: hidden; background: #fff; }
         .product-card:hover { transform: translateY(-4px); box-shadow: 0 14px 28px rgba(15, 23, 42, 0.09); }
-        .product-img { height: 210px; object-fit: cover; background: #f1f5f9; }
+        .product-img { height: 210px; object-fit: cover; background: #f1f5f9; transition: transform 0.25s ease; }
+        .product-card:hover .product-img { transform: scale(1.03); }
+        .product-link { color: inherit; text-decoration: none; }
+        .product-link:hover { color: #0284c7; }
     </style>
 </head>
 <body class="d-flex flex-column min-vh-100">
@@ -52,9 +59,9 @@ if (isset($_SESSION['user_id']) && !$isAdmin && isset($pdo)) {
 <header class="sticky-top shadow-sm">
     <div class="main-header py-3 px-3 px-lg-5">
         <div class="container-fluid d-flex align-items-center justify-content-between">
-            <a class="navbar-brand text-white fw-bold fs-4 text-decoration-none d-flex align-items-center" href="<?= $onAdminPage ? 'admin.php' : 'index.php' ?>">
-                <i class="bi bi-cpu text-info me-2"></i>CloudCart
-                <span class="badge bg-secondary fs-6 fw-normal ms-2">UK</span>
+            <a class="brand-logo" href="<?= $onAdminPage ? 'admin.php' : 'index.php' ?>">
+                <span class="brand-icon-box"><i class="bi bi-cpu-fill text-white fs-5"></i></span>
+                <span>Cloud<span class="brand-accent">Cart</span></span>
                 <?php if ($onAdminPage): ?>
                     <span class="badge bg-warning text-dark fs-6 fw-semibold ms-2">Admin Portal</span>
                 <?php endif; ?>
@@ -62,7 +69,6 @@ if (isset($_SESSION['user_id']) && !$isAdmin && isset($pdo)) {
 
             <div class="d-flex align-items-center gap-2">
                 <?php if ($isAdmin): ?>
-                    <!-- Admin Mode Toggle (Storefront <-> Admin Portal) -->
                     <?php if ($onAdminPage): ?>
                         <a href="index.php" class="btn btn-outline-info btn-sm fw-semibold">
                             <i class="bi bi-shop me-1"></i>View Storefront
@@ -87,8 +93,10 @@ if (isset($_SESSION['user_id']) && !$isAdmin && isset($pdo)) {
 
                 <?php elseif (isset($_SESSION['user_id'])): ?>
                     <!-- Customer Controls -->
-                    <a href="orders.php" class="btn btn-outline-light btn-sm"><i class="bi bi-box-seam me-1"></i>Orders</a>
-                    <a href="orders.php" class="btn btn-outline-light btn-sm"><i class="bi bi-box-seam me-1"></i>Orders</a>
+                    <a href="orders.php" class="btn btn-outline-light btn-sm">
+                        <i class="bi bi-box-seam me-1"></i>Orders
+                    </a>
+
                     <a href="wishlist.php" class="btn btn-outline-light btn-sm">
                         <i class="bi bi-heart-fill text-danger me-1"></i>Wishlist
                         <?php if ($wishlistCount > 0): ?>
@@ -106,7 +114,6 @@ if (isset($_SESSION['user_id']) && !$isAdmin && isset($pdo)) {
                             <i class="bi bi-person-circle me-1"></i><?= htmlspecialchars($_SESSION['full_name']) ?>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
-                            <li><a class="dropdown-item" href="orders.php"><i class="bi bi-box-seam me-2"></i>My Orders</a></li>
                             <li><a class="dropdown-item" href="orders.php"><i class="bi bi-box-seam me-2"></i>My Orders</a></li>
                             <li><a class="dropdown-item" href="wishlist.php"><i class="bi bi-heart me-2"></i>My Wishlist</a></li>
                             <li><a class="dropdown-item" href="cart.php"><i class="bi bi-bag me-2"></i>My Basket</a></li>
