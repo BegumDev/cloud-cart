@@ -148,3 +148,25 @@ if (isset($_SESSION['user_id']) && !$isAdmin && isset($pdo)) {
     </nav>
     <?php endif; ?>
 </header>
+
+<?php if (!empty($_SESSION['toast_msg'])): $tMsg = $_SESSION['toast_msg']; unset($_SESSION['toast_msg']); ?>
+<div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080;">
+    <div id="liveToast" class="toast align-items-center text-bg-dark border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body d-flex align-items-center gap-2">
+                <i class="bi bi-check-circle-fill text-info fs-5"></i>
+                <span><?= htmlspecialchars($tMsg) ?></span>
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    var el = document.getElementById("liveToast");
+    if (el && window.bootstrap) {
+        new bootstrap.Toast(el, { delay: 3200 }).show();
+    }
+});
+</script>
+<?php endif; ?>

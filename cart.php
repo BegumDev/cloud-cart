@@ -41,17 +41,25 @@ $confirmedOrder = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
     requireLogin();
 
-    $address  = trim($_POST['shipping_address'] ?? '');
-    $postcode = strtoupper(trim($_POST['postcode'] ?? ''));
+    $address       = trim($_POST['shipping_address'] ?? '');
+    $postcode      = strtoupper(trim($_POST['postcode'] ?? ''));
+    $paymentMethod = trim($_POST['payment_method'] ?? 'Card');
+    $cardNumber    = preg_replace('/\s+/', '', $_POST['card_number'] ?? '');
 
     if (empty($items)) {
         $checkoutError = "Your basket is empty.";
     } elseif ($address === '' || !preg_match('/^[A-Z0-9\s]{4,10}$/', $postcode)) {
-        $checkoutError = "Please enter a valid UK street address and postcode (e.g. CF10 3AT).";
+        $checkoutError = "Please enter a valid UK street address and postcode (e.g. CF10 2BU).";
+    } elseif ($paymentMethod === 'Card' && !preg_match('/^\d{12,19}$/', $cardNumber)) {
+        $checkoutError = "Please enter a valid 16-digit Visa or Mastercard number (or choose Apple Pay / PayPal UK).";
     } else {
         try {
             $pdo->beginTransaction();
             $orderRef = 'CC-' . strtoupper(bin2hex(random_bytes(3))) . '-' . date('y');
+
+            $paymentLabel = $paymentMethod === 'Card'
+                ? 'Visa/Mastercard •••• ' . substr($cardNumber, -4)
+                : $paymentMethod;
 
             $ordStmt = $pdo->prepare("
                 INSERT INTO Orders (order_ref, user_id, shipping_address, postcode, subtotal, delivery_fee, vat_amount, total_gbp, status, tracking_stage)
@@ -102,6 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
             $confirmedOrder = [
                 'ref'      => $orderRef,
                 'tracking' => $funcResult['tracking_number'] ?? 'Pending Courier Allocation',
+                'payment'  => $paymentLabel,
                 'total'    => $grandTotal,
                 'address'  => $address,
                 'postcode' => $postcode
@@ -117,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
     }
 }
 
-$pageTitle = 'CloudCart UK – Shopping Basket';
+$pageTitle = 'CloudCart – Shopping Basket';
 require_once 'header.php';
 ?>
 <div class="container my-5 flex-grow-1">
@@ -128,7 +137,7 @@ require_once 'header.php';
             <p class="text-muted mb-1">Order Reference: <code class="fs-6 fw-bold"><?= htmlspecialchars($confirmedOrder['ref']) ?></code></p>
             <p class="text-muted mb-3">Royal Mail Tracking: <span class="badge bg-dark fs-6"><?= htmlspecialchars($confirmedOrder['tracking']) ?></span></p>
             <p class="text-muted small mb-4">
-                Total Paid: <strong>£<?= number_format($confirmedOrder['total'], 2) ?></strong> (inc. VAT)<br>
+                Total Paid: <strong>£<?= number_format($confirmedOrder['total'], 2) ?></strong> (inc. VAT) via <strong><?= htmlspecialchars($confirmedOrder['payment']) ?></strong><br>
                 Delivering to: <?= htmlspecialchars($confirmedOrder['address']) ?>, <strong><?= htmlspecialchars($confirmedOrder['postcode']) ?></strong>
             </p>
             <div class="d-flex justify-content-center gap-2">
@@ -152,14 +161,20 @@ require_once 'header.php';
         <?php endif; ?>
 
         <div class="row g-4">
-            <div class="col-lg-8">
+            <div class="col-lg-7">
                 <div class="card shadow-sm border-0 rounded-4 p-3">
                     <?php foreach ($items as $row): $p = $row['product']; ?>
                     <div class="d-flex align-items-center justify-content-between border-bottom py-3">
                         <div class="d-flex align-items-center gap-3">
-                            <img src="<?= htmlspecialchars($p['image']) ?>" class="rounded" style="width: 72px; height: 72px; object-fit: cover;">
+                            <a href="product.php?id=<?= urlencode($p['id']) ?>&category=<?= urlencode($p['category']) ?>">
+                                <img src="<?= htmlspecialchars($p['image']) ?>" class="rounded" style="width: 72px; height: 72px; object-fit: cover;">
+                            </a>
                             <div>
-                                <h6 class="fw-bold mb-1"><?= htmlspecialchars($p['name']) ?></h6>
+                                <h6 class="fw-bold mb-1">
+                                    <a href="product.php?id=<?= urlencode($p['id']) ?>&category=<?= urlencode($p['category']) ?>" class="product-link">
+                                        <?= htmlspecialchars($p['name']) ?>
+                                    </a>
+                                </h6>
                                 <span class="badge bg-secondary"><?= htmlspecialchars($p['category']) ?></span>
                                 <div class="text-muted small mt-1">£<?= number_format((float)$p['price'], 2) ?> each &bull; <?= (int)$p['stock'] ?> available</div>
                             </div>
@@ -184,9 +199,9 @@ require_once 'header.php';
                 </div>
             </div>
 
-            <div class="col-lg-4">
+            <div class="col-lg-5">
                 <div class="card shadow-sm border-0 rounded-4 p-4">
-                    <h5 class="fw-bold mb-3">UK Checkout Summary</h5>
+                    <h5 class="fw-bold mb-3">UK Checkout &amp; Payment</h5>
                     <div class="d-flex justify-content-between mb-2">
                         <span>Subtotal</span>
                         <span>£<?= number_format($subtotal, 2) ?></span>
@@ -215,10 +230,61 @@ require_once 'header.php';
                                 <label class="form-label small fw-semibold">UK Postcode</label>
                                 <input type="text" name="postcode" class="form-control form-control-sm text-uppercase" placeholder="e.g. CF10 2BU" required>
                             </div>
+
+                            <!-- Accepted UK Payment Methods -->
+                            <div class="mb-3 p-3 bg-light rounded-3 border">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="small fw-bold">Payment Method</span>
+                                    <span class="text-muted" style="font-size: 0.75rem;">
+                                        <i class="bi bi-shield-lock-fill text-success me-1"></i>256-Bit SSL
+                                    </span>
+                                </div>
+
+                                <div class="d-flex flex-wrap gap-1 mb-3">
+                                    <span class="badge bg-white text-dark border"><i class="bi bi-credit-card-2-front-fill text-primary me-1"></i>VISA</span>
+                                    <span class="badge bg-white text-dark border"><i class="bi bi-credit-card-fill text-danger me-1"></i>Mastercard</span>
+                                    <span class="badge bg-white text-dark border"><i class="bi bi-apple me-1"></i>Apple Pay</span>
+                                    <span class="badge bg-white text-dark border"><i class="bi bi-paypal text-primary me-1"></i>PayPal UK</span>
+                                </div>
+
+                                <div class="btn-group w-100 mb-3" role="group">
+                                    <input type="radio" class="btn-check" name="payment_method" id="payCard" value="Card" checked onclick="toggleCardFields(true)">
+                                    <label class="btn btn-outline-dark btn-sm" for="payCard"><i class="bi bi-credit-card me-1"></i>Card</label>
+
+                                    <input type="radio" class="btn-check" name="payment_method" id="payApple" value="Apple Pay" onclick="toggleCardFields(false)">
+                                    <label class="btn btn-outline-dark btn-sm" for="payApple"><i class="bi bi-apple me-1"></i>Apple Pay</label>
+
+                                    <input type="radio" class="btn-check" name="payment_method" id="payPaypal" value="PayPal UK" onclick="toggleCardFields(false)">
+                                    <label class="btn btn-outline-dark btn-sm" for="payPaypal"><i class="bi bi-paypal me-1"></i>PayPal UK</label>
+                                </div>
+
+                                <div id="cardFieldsBox">
+                                    <div class="mb-2">
+                                        <label class="form-label small text-muted mb-1">Card Number</label>
+                                        <input type="text" name="card_number" class="form-control form-control-sm" placeholder="4539 •••• •••• 8842" maxlength="19">
+                                    </div>
+                                    <div class="row g-2">
+                                        <div class="col-7">
+                                            <label class="form-label small text-muted mb-1">Expiry (MM/YY)</label>
+                                            <input type="text" name="card_expiry" class="form-control form-control-sm" placeholder="09/29" maxlength="5">
+                                        </div>
+                                        <div class="col-5">
+                                            <label class="form-label small text-muted mb-1">CVC</label>
+                                            <input type="text" name="card_cvc" class="form-control form-control-sm" placeholder="842" maxlength="4">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
                             <button type="submit" name="place_order" class="btn btn-success w-100 fw-semibold py-2">
-                                <i class="bi bi-lock-fill me-1"></i>Complete UK Order
+                                <i class="bi bi-lock-fill me-1"></i>Pay £<?= number_format($grandTotal, 2) ?> &amp; Complete Order
                             </button>
                         </form>
+                        <script>
+                        function toggleCardFields(show) {
+                            document.getElementById('cardFieldsBox').style.display = show ? 'block' : 'none';
+                        }
+                        </script>
                     <?php else: ?>
                         <a href="login.php" class="btn btn-dark w-100 fw-semibold">Sign In to Checkout</a>
                     <?php endif; ?>

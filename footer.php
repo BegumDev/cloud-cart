@@ -11,10 +11,13 @@
                 <p class="text-secondary small mb-3">
                     Enterprise-grade computing, studio audio, OLED monitors, and custom peripherals. Dispatched direct from our UK National Fulfillment Centre with full 2-year UK hardware warranty.
                 </p>
-                <div class="d-flex gap-3 fs-5 text-secondary">
-                    <a href="#contact" class="text-secondary text-decoration-none"><i class="bi bi-linkedin"></i></a>
-                    <a href="#contact" class="text-secondary text-decoration-none"><i class="bi bi-twitter-x"></i></a>
-                    <a href="#contact" class="text-secondary text-decoration-none"><i class="bi bi-github"></i></a>
+                <div class="small text-light fw-semibold mb-2">Accepted UK Payment Methods</div>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="badge bg-light text-dark border px-2 py-1"><i class="bi bi-credit-card-2-front-fill text-primary me-1"></i>VISA</span>
+                    <span class="badge bg-light text-dark border px-2 py-1"><i class="bi bi-credit-card-fill text-danger me-1"></i>Mastercard</span>
+                    <span class="badge bg-light text-dark border px-2 py-1"><i class="bi bi-apple me-1"></i>Apple Pay</span>
+                    <span class="badge bg-light text-dark border px-2 py-1"><i class="bi bi-paypal text-primary me-1"></i>PayPal UK</span>
+                    <span class="badge bg-light text-dark border px-2 py-1"><i class="bi bi-bank text-success me-1"></i>UK Faster Payments</span>
                 </div>
             </div>
 
@@ -51,7 +54,7 @@
 
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-center small text-secondary pt-3">
             <div>&copy; <?= date('Y') ?> CloudCart Ltd. Registered in England &amp; Wales. All rights reserved.</div>
-            <div class="mt-2 mt-md-0">256-Bit SSL Encrypted Checkout &bull; Royal Mail Tracked 24 Dispatch</div>
+            <div class="mt-2 mt-md-0">PCI-DSS Compliant &bull; 256-Bit SSL Checkout &bull; Royal Mail Tracked 24</div>
         </div>
     </div>
 </footer>

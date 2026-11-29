@@ -6,15 +6,34 @@ $cosmos = new CosmosClient();
 $cosmos->seedSampleTechProducts();
 $allProducts = $cosmos->getAllProducts();
 
-$search   = trim($_GET['q'] ?? '');
-$category = trim($_GET['category'] ?? 'All');
-$isAdmin  = (($_SESSION['role'] ?? '') === 'admin');
+$search    = trim($_GET['q'] ?? '');
+$category  = trim($_GET['category'] ?? 'All');
+$sort      = trim($_GET['sort'] ?? 'featured');
+$inStock   = (($_GET['in_stock'] ?? '') === '1');
+$page      = max(1, (int)($_GET['page'] ?? 1));
+$perPage   = 12;
+$isAdmin   = (($_SESSION['role'] ?? '') === 'admin');
 
-$products = array_filter($allProducts, function ($p) use ($search, $category) {
-    $matchesCat = ($category === 'All' || strcasecmp($p['category'] ?? '', $category) === 0);
-    $matchesQ   = ($search === '' || stripos($p['name'] ?? '', $search) !== false || stripos($p['specs'] ?? '', $search) !== false);
-    return $matchesCat && $matchesQ;
-});
+$filtered = array_values(array_filter($allProducts, function ($p) use ($search, $category, $inStock) {
+    $matchesCat   = ($category === 'All' || strcasecmp($p['category'] ?? '', $category) === 0);
+    $matchesQ     = ($search === '' || stripos($p['name'] ?? '', $search) !== false || stripos($p['specs'] ?? '', $search) !== false);
+    $matchesStock = (!$inStock || (int)($p['stock'] ?? 0) > 0);
+    return $matchesCat && $matchesQ && $matchesStock;
+}));
+
+if ($sort === 'price_asc') {
+    usort($filtered, fn($a, $b) => (float)$a['price'] <=> (float)$b['price']);
+} elseif ($sort === 'price_desc') {
+    usort($filtered, fn($a, $b) => (float)$b['price'] <=> (float)$a['price']);
+} elseif ($sort === 'name_asc') {
+    usort($filtered, fn($a, $b) => strcasecmp($a['name'] ?? '', $b['name'] ?? ''));
+}
+
+$totalItems = count($filtered);
+$totalPages = max(1, (int)ceil($totalItems / $perPage));
+$page       = min($page, $totalPages);
+$offset     = ($page - 1) * $perPage;
+$products   = array_slice($filtered, $offset, $perPage);
 
 $wishlistIds = [];
 if (isset($_SESSION['user_id']) && !$isAdmin) {
@@ -22,6 +41,14 @@ if (isset($_SESSION['user_id']) && !$isAdmin) {
     $stmt->execute([$_SESSION['user_id']]);
     $wishlistIds = array_column($stmt->fetchAll(), 'product_id');
 }
+
+$queryBase = [
+    'category' => $category,
+    'q'        => $search,
+    'sort'     => $sort,
+    'in_stock' => $inStock ? '1' : ''
+];
+$currentReturnUrl = 'index.php?' . http_build_query(array_merge($queryBase, ['page' => $page]));
 
 $pageTitle = 'CloudCart – Flagship Computing & Tech Store';
 require_once 'header.php';
@@ -34,7 +61,9 @@ require_once 'header.php';
                 <h1 class="display-6 fw-bold mb-2">Pro-Grade Hardware. Delivered Tomorrow.</h1>
                 <p class="lead text-light opacity-75 mb-4">Explore flagship laptops, studio audio, OLED displays, and custom peripherals—with genuine UK warranties and VAT-inclusive pricing.</p>
                 <form method="GET" class="d-flex gap-2" style="max-width: 520px;">
-                    <input type="hidden" name="category" value="All">
+                    <input type="hidden" name="category" value="<?= htmlspecialchars($category) ?>">
+                    <input type="hidden" name="sort" value="<?= htmlspecialchars($sort) ?>">
+                    <?php if ($inStock): ?><input type="hidden" name="in_stock" value="1"><?php endif; ?>
                     <input type="text" name="q" value="<?= htmlspecialchars($search) ?>" class="form-control form-control-lg" placeholder="Search MacBook, OLED monitors, Sony ANC...">
                     <button type="submit" class="btn btn-info btn-lg fw-semibold px-4"><i class="bi bi-search"></i></button>
                 </form>
@@ -48,21 +77,48 @@ require_once 'header.php';
         </div>
     </div>
 
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h4 class="fw-bold mb-0">
-            <?= $category === 'All' ? 'Featured Hardware' : htmlspecialchars($category) ?>
-            <?php if ($search !== ''): ?>
-                <span class="text-muted fs-6 fw-normal">matching "<?= htmlspecialchars($search) ?>"</span>
-            <?php endif; ?>
-        </h4>
-        <span class="text-muted small"><?= count($products) ?> product<?= count($products) === 1 ? '' : 's' ?> available</span>
+    <!-- Filter, Sort & Pagination Header Bar -->
+    <div class="card border-0 shadow-sm rounded-4 p-3 mb-4 bg-white">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h5 class="fw-bold mb-0">
+                    <?= $category === 'All' ? 'Featured Hardware' : htmlspecialchars($category) ?>
+                    <?php if ($search !== ''): ?>
+                        <span class="text-muted fs-6 fw-normal">matching "<?= htmlspecialchars($search) ?>"</span>
+                    <?php endif; ?>
+                </h5>
+                <span class="text-muted small">
+                    Showing <?= $totalItems === 0 ? 0 : ($offset + 1) ?>–<?= min($offset + $perPage, $totalItems) ?> of <?= $totalItems ?> products
+                </span>
+            </div>
+
+            <form method="GET" class="d-flex flex-wrap align-items-center gap-3">
+                <input type="hidden" name="category" value="<?= htmlspecialchars($category) ?>">
+                <input type="hidden" name="q" value="<?= htmlspecialchars($search) ?>">
+
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="inStockCheck" name="in_stock" value="1" <?= $inStock ? 'checked' : '' ?> onchange="this.form.submit()">
+                    <label class="form-check-label small fw-semibold" for="inStockCheck">In Stock Only</label>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <label for="sortSelect" class="small text-muted text-nowrap mb-0">Sort by:</label>
+                    <select id="sortSelect" name="sort" class="form-select form-select-sm" style="width: 185px;" onchange="this.form.submit()">
+                        <option value="featured" <?= $sort === 'featured' ? 'selected' : '' ?>>Featured</option>
+                        <option value="price_asc" <?= $sort === 'price_asc' ? 'selected' : '' ?>>Price: Low to High</option>
+                        <option value="price_desc" <?= $sort === 'price_desc' ? 'selected' : '' ?>>Price: High to Low</option>
+                        <option value="name_asc" <?= $sort === 'name_asc' ? 'selected' : '' ?>>Name: A to Z</option>
+                    </select>
+                </div>
+            </form>
+        </div>
     </div>
 
     <?php if (empty($products)): ?>
-        <div class="card p-5 text-center shadow-sm border-0">
-            <h5 class="fw-bold">No products matched your search.</h5>
-            <p class="text-muted small">Try clearing your search term or browsing another department.</p>
-            <a href="index.php" class="btn btn-dark btn-sm mx-auto" style="width: 160px;">View All Products</a>
+        <div class="card p-5 text-center shadow-sm border-0 rounded-4">
+            <h5 class="fw-bold">No products matched your filters.</h5>
+            <p class="text-muted small">Try clearing your search term, disabling In-Stock Only, or browsing another department.</p>
+            <a href="index.php" class="btn btn-dark btn-sm mx-auto" style="width: 160px;">Reset Filters</a>
         </div>
     <?php else: ?>
         <div class="row g-4">
@@ -82,7 +138,7 @@ require_once 'header.php';
                             <form method="POST" action="wishlist_action.php" class="position-absolute top-0 end-0 m-2">
                                 <input type="hidden" name="product_id" value="<?= htmlspecialchars($p['id']) ?>">
                                 <input type="hidden" name="category" value="<?= htmlspecialchars($p['category']) ?>">
-                                <input type="hidden" name="redirect" value="index.php?category=<?= urlencode($category) ?>&q=<?= urlencode($search) ?>">
+                                <input type="hidden" name="redirect" value="<?= htmlspecialchars($currentReturnUrl) ?>">
                                 <button type="submit" class="btn btn-light btn-sm rounded-circle shadow-sm" title="Save to Wishlist">
                                     <i class="bi <?= $inWish ? 'bi-heart-fill text-danger' : 'bi-heart' ?>"></i>
                                 </button>
@@ -122,7 +178,7 @@ require_once 'header.php';
                                     <form method="POST" action="cart_action.php" class="flex-grow-1">
                                         <input type="hidden" name="action" value="add">
                                         <input type="hidden" name="product_id" value="<?= htmlspecialchars($p['id']) ?>">
-                                        <input type="hidden" name="redirect" value="index.php?category=<?= urlencode($category) ?>&q=<?= urlencode($search) ?>">
+                                        <input type="hidden" name="redirect" value="<?= htmlspecialchars($currentReturnUrl) ?>">
                                         <button type="submit" class="btn btn-dark w-100 btn-sm fw-semibold py-2">
                                             <i class="bi bi-bag-plus me-1"></i>Add to Basket
                                         </button>
@@ -137,6 +193,28 @@ require_once 'header.php';
             </div>
             <?php endforeach; ?>
         </div>
+
+        <!-- Pagination Controls -->
+        <?php if ($totalPages > 1): ?>
+        <nav aria-label="Catalogue pagination" class="mt-5">
+            <ul class="pagination justify-content-center">
+                <li class="page-item <?= $page <= 1 ? 'disabled' : '' ?>">
+                    <a class="page-link text-dark" href="index.php?<?= http_build_query(array_merge($queryBase, ['page' => $page - 1])) ?>">Previous</a>
+                </li>
+                <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+                    <li class="page-item <?= $i === $page ? 'active' : '' ?>">
+                        <a class="page-link <?= $i === $page ? 'bg-dark border-dark text-white' : 'text-dark' ?>"
+                           href="index.php?<?= http_build_query(array_merge($queryBase, ['page' => $i])) ?>">
+                            <?= $i ?>
+                        </a>
+                    </li>
+                <?php endfor; ?>
+                <li class="page-item <?= $page >= $totalPages ? 'disabled' : '' ?>">
+                    <a class="page-link text-dark" href="index.php?<?= http_build_query(array_merge($queryBase, ['page' => $page + 1])) ?>">Next</a>
+                </li>
+            </ul>
+        </nav>
+        <?php endif; ?>
     <?php endif; ?>
 </div>
 <?php require_once 'footer.php'; ?>
