@@ -6,17 +6,21 @@ requireLogin();
 $orderRef = trim($_GET['ref'] ?? '');
 $scanMsg  = '';
 
-// Handle manual courier scan simulation via Python Azure Function
+// Handle manual courier scan simulation via Python Azure Function (ownership checked first)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['advance_scan'])) {
+    verifyCsrf();
     $targetRef = trim($_POST['order_ref'] ?? '');
-    if ($targetRef !== '') {
+    $ownCheck = $pdo->prepare("SELECT order_ref FROM Orders WHERE order_ref = ? AND user_id = ?");
+    $ownCheck->execute([$targetRef, $_SESSION['user_id']]);
+    if ($ownCheck->fetch()) {
         $res = triggerOrderFulfillment($targetRef, 'advance');
-        if ($res && !empty($res['ok'])) {
-            $scanMsg = "Courier scan recorded via Azure Function: " . ($res['status'] ?? 'Updated');
-        } else {
-            $scanMsg = "Unable to reach fulfillment service right now.";
-        }
+        $scanMsg = ($res && !empty($res['ok']))
+            ? "Courier scan recorded via Azure Function: " . ($res['status'] ?? 'Updated')
+            : "Unable to reach fulfillment service right now.";
         $orderRef = $targetRef;
+    } else {
+        http_response_code(403);
+        die("403 Forbidden: You do not have permission to update this order.");
     }
 }
 
@@ -119,6 +123,7 @@ require_once 'header.php';
 
                 <?php if ($currentStage < 5): ?>
                     <form method="POST">
+                        <?= csrfField() ?>
                         <input type="hidden" name="order_ref" value="<?= htmlspecialchars($order['order_ref']) ?>">
                         <button type="submit" name="advance_scan" class="btn btn-dark btn-sm fw-semibold">
                             <i class="bi bi-fast-forward-fill me-1"></i>Simulate Next Courier Scan

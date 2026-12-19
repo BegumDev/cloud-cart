@@ -3,8 +3,11 @@ require_once 'db.php';
 require_once 'cosmos.php';
 
 $cosmos = new CosmosClient();
-$cosmos->seedSampleTechProducts();
 $allProducts = $cosmos->getAllProducts();
+if (empty($allProducts) && $cosmos->lastError === null) {
+    $cosmos->seedSampleTechProducts($allProducts);
+    $allProducts = $cosmos->getAllProducts();
+}
 
 $search    = trim($_GET['q'] ?? '');
 $category  = trim($_GET['category'] ?? 'All');
@@ -136,6 +139,7 @@ require_once 'header.php';
                         <span class="badge bg-dark position-absolute top-0 start-0 m-3"><?= htmlspecialchars($p['category']) ?></span>
                         <?php if (isset($_SESSION['user_id']) && !$isAdmin): ?>
                             <form method="POST" action="wishlist_action.php" class="position-absolute top-0 end-0 m-2">
+                                <?= csrfField() ?>
                                 <input type="hidden" name="product_id" value="<?= htmlspecialchars($p['id']) ?>">
                                 <input type="hidden" name="category" value="<?= htmlspecialchars($p['category']) ?>">
                                 <input type="hidden" name="redirect" value="<?= htmlspecialchars($currentReturnUrl) ?>">
@@ -176,6 +180,7 @@ require_once 'header.php';
                                     </a>
                                 <?php elseif ($stock > 0): ?>
                                     <form method="POST" action="cart_action.php" class="flex-grow-1">
+                                        <?= csrfField() ?>
                                         <input type="hidden" name="action" value="add">
                                         <input type="hidden" name="product_id" value="<?= htmlspecialchars($p['id']) ?>">
                                         <input type="hidden" name="redirect" value="<?= htmlspecialchars($currentReturnUrl) ?>">

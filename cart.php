@@ -40,18 +40,28 @@ $confirmedOrder = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
     requireLogin();
+    verifyCsrf();
 
-    $address       = trim($_POST['shipping_address'] ?? '');
-    $postcode      = strtoupper(trim($_POST['postcode'] ?? ''));
-    $paymentMethod = trim($_POST['payment_method'] ?? 'Card');
-    $cardNumber    = preg_replace('/\s+/', '', $_POST['card_number'] ?? '');
+    $allowedPayments = ['Card', 'Apple Pay', 'PayPal UK'];
+    $address         = trim($_POST['shipping_address'] ?? '');
+    $postcode        = strtoupper(trim($_POST['postcode'] ?? ''));
+    $paymentMethod   = trim($_POST['payment_method'] ?? 'Card');
+    $cardNumber      = preg_replace('/\s+/', '', $_POST['card_number'] ?? '');
+    $cardExpiry      = trim($_POST['card_expiry'] ?? '');
+    $cardCvc         = trim($_POST['card_cvc'] ?? '');
 
     if (empty($items)) {
         $checkoutError = "Your basket is empty.";
+    } elseif (!in_array($paymentMethod, $allowedPayments, true)) {
+        $checkoutError = "Invalid payment method selected.";
     } elseif ($address === '' || !preg_match('/^[A-Z0-9\s]{4,10}$/', $postcode)) {
         $checkoutError = "Please enter a valid UK street address and postcode (e.g. CF10 2BU).";
-    } elseif ($paymentMethod === 'Card' && !preg_match('/^\d{12,19}$/', $cardNumber)) {
-        $checkoutError = "Please enter a valid 16-digit Visa or Mastercard number (or choose Apple Pay / PayPal UK).";
+    } elseif ($paymentMethod === 'Card' && (
+        !preg_match('/^\d{12,19}$/', $cardNumber) ||
+        !preg_match('/^(0[1-9]|1[0-2])\/\d{2}$/', $cardExpiry) ||
+        !preg_match('/^\d{3,4}$/', $cardCvc)
+    )) {
+        $checkoutError = "Please enter valid simulated card details (12–19 digits, MM/YY expiry, 3–4 digit CVC) or choose Apple Pay / PayPal UK.";
     } else {
         try {
             $pdo->beginTransaction();
@@ -98,7 +108,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
                 // Decrement live stock in Azure Cosmos DB
                 $updatedProduct = $p;
                 $updatedProduct['stock'] = max(0, (int)$p['stock'] - $qty);
-                $cosmos->upsertProduct($updatedProduct);
+                $upRes = $cosmos->upsertProduct($updatedProduct);
+                if (isset($upRes['_error'])) {
+                    error_log("Cosmos stock decrement failed for {$p['id']}: " . ($cosmos->lastError ?? 'unknown'));
+                }
             }
 
             $pdo->commit();
@@ -181,6 +194,7 @@ require_once 'header.php';
                         </div>
                         <div class="d-flex align-items-center gap-3">
                             <form method="POST" action="cart_action.php" class="d-flex align-items-center gap-1">
+                                <?= csrfField() ?>
                                 <input type="hidden" name="action" value="update">
                                 <input type="hidden" name="product_id" value="<?= htmlspecialchars($p['id']) ?>">
                                 <input type="hidden" name="redirect" value="cart.php">
@@ -188,6 +202,7 @@ require_once 'header.php';
                             </form>
                             <span class="fw-bold" style="min-width: 90px; text-align: right;">£<?= number_format($row['lineTotal'], 2) ?></span>
                             <form method="POST" action="cart_action.php">
+                                <?= csrfField() ?>
                                 <input type="hidden" name="action" value="remove">
                                 <input type="hidden" name="product_id" value="<?= htmlspecialchars($p['id']) ?>">
                                 <input type="hidden" name="redirect" value="cart.php">
@@ -222,6 +237,7 @@ require_once 'header.php';
 
                     <?php if (isset($_SESSION['user_id'])): ?>
                         <form method="POST">
+                            <?= csrfField() ?>
                             <div class="mb-2">
                                 <label class="form-label small fw-semibold">UK Delivery Address</label>
                                 <input type="text" name="shipping_address" class="form-control form-control-sm" placeholder="e.g. 14 Queen Street, Cardiff" required>
@@ -240,6 +256,7 @@ require_once 'header.php';
                                     </span>
                                 </div>
 
+                                <div class="small text-muted mb-2"><span class="badge bg-warning-subtle text-dark border">Simulated payment — do not enter real card details</span></div>
                                 <div class="d-flex flex-wrap gap-1 mb-3">
                                     <span class="badge bg-white text-dark border"><i class="bi bi-credit-card-2-front-fill text-primary me-1"></i>VISA</span>
                                     <span class="badge bg-white text-dark border"><i class="bi bi-credit-card-fill text-danger me-1"></i>Mastercard</span>

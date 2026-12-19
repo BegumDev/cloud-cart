@@ -1,10 +1,11 @@
 <?php
 require_once 'db.php';
-$error = '';
-$qrUrl = '';
-$secret = '';
+$error   = '';
+$secret  = '';
+$otpauth = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verifyCsrf();
     $username  = trim($_POST['username'] ?? '');
     $full_name = trim($_POST['full_name'] ?? '');
     $email     = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL);
@@ -21,13 +22,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($stmt->fetch()) {
             $error = "That username or email is already taken.";
         } else {
-            $hash = password_hash($password, PASSWORD_BCRYPT);
-            $secret = generateTotpSecret();
-            $insert = $pdo->prepare("INSERT INTO Users (username, full_name, email, password_hash, role, mfa_enabled, totp_secret) VALUES (?, ?, ?, ?, 'customer', 1, ?)");
+            $hash    = password_hash($password, PASSWORD_BCRYPT);
+            $secret  = generateTotpSecret();
+            $insert  = $pdo->prepare("INSERT INTO Users (username, full_name, email, password_hash, role, mfa_enabled, totp_secret) VALUES (?, ?, ?, ?, 'customer', 1, ?)");
             $insert->execute([$username, $full_name, $email, $hash, $secret]);
 
             $otpauth = "otpauth://totp/" . rawurlencode("CloudCart:" . $username) . "?secret=" . $secret . "&issuer=" . rawurlencode("CloudCart");
-            $qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" . urlencode($otpauth);
         }
     }
 }
@@ -45,17 +45,21 @@ require_once 'header.php';
         <div class="p-4 bg-white">
             <?php if ($error): ?><div class="alert alert-danger small"><?= htmlspecialchars($error) ?></div><?php endif; ?>
 
-            <?php if ($qrUrl): ?>
+            <?php if ($secret): ?>
                 <div class="alert alert-success small">
-                    <strong>Account Created!</strong> Scan this QR code in <strong>Google Authenticator</strong> or <strong>Microsoft Authenticator</strong> before signing in:
+                    <strong>Account Created!</strong> Add this secret key manually in <strong>Google Authenticator</strong> or <strong>Microsoft Authenticator</strong> (never shared with third-party servers):
                 </div>
-                <div class="text-center my-3">
-                    <img src="<?= htmlspecialchars($qrUrl) ?>" alt="MFA QR Code" class="img-thumbnail p-2">
-                    <p class="small text-muted mt-2 mb-0">Manual Setup Key: <code><?= htmlspecialchars($secret) ?></code></p>
+                <div class="bg-light border rounded-3 p-3 text-center my-3">
+                    <div class="small text-muted mb-1">Manual Setup Key (Base32)</div>
+                    <code id="totpKey" class="fs-5 fw-bold d-block"><?= htmlspecialchars($secret) ?></code>
+                    <button type="button" class="btn btn-outline-secondary btn-sm mt-2" onclick="navigator.clipboard.writeText(document.getElementById('totpKey').textContent).then(() => { this.textContent = 'Copied!'; })">Copy Key</button>
+                    <div class="small text-muted mt-3 mb-1">Authenticator URI</div>
+                    <code class="small text-break d-block"><?= htmlspecialchars($otpauth) ?></code>
                 </div>
                 <a href="login.php" class="btn btn-dark w-100 fw-semibold py-2 mt-2">Continue to Sign In</a>
             <?php else: ?>
                 <form method="POST">
+                    <?= csrfField() ?>
                     <div class="mb-3">
                         <label class="form-label fw-semibold small">Username</label>
                         <input type="text" name="username" class="form-control" placeholder="e.g. alex_tech" required>
