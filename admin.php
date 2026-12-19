@@ -4,10 +4,13 @@ require_once 'cosmos.php';
 require_once 'fulfillment_client.php';
 requireAdmin();
 
-$cosmos = new CosmosClient();
-$msg    = '';
+$cosmos            = new CosmosClient();
+$msg               = '';
+$errorMsg          = '';
+$allowedCategories = ['Laptops', 'Audio', 'Monitors', 'Accessories'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verifyCsrf();
     $action = $_POST['action'] ?? '';
     if ($action === 'upsert') {
         $id          = trim($_POST['id'] ?? '') ?: 'prod-' . bin2hex(random_bytes(4));
@@ -15,15 +18,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $name        = trim($_POST['name'] ?? '');
         $category    = trim($_POST['category'] ?? 'Laptops');
         $price       = (float)($_POST['price'] ?? 0);
-        $stock       = (int)($_POST['stock'] ?? 0);
+        $stock       = max(0, (int)($_POST['stock'] ?? 0));
         $specs       = trim($_POST['specs'] ?? '');
-        $image       = trim($_POST['image'] ?? '') ?: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80';
+        $rawImage    = trim($_POST['image'] ?? '');
+        $defaultImg  = 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80';
+        $image       = $rawImage !== '' ? $rawImage : $defaultImg;
 
-        if ($name && $price > 0) {
-            if ($oldCategory !== '' && $oldCategory !== $category) {
-                $cosmos->deleteProduct($id, $oldCategory);
-            }
-            $cosmos->upsertProduct([
+        if (!in_array($category, $allowedCategories, true)) {
+            $errorMsg = "Invalid department selected.";
+        } elseif (!$name || !is_finite($price) || $price <= 0) {
+            $errorMsg = "Please enter a product name and a valid positive price.";
+        } elseif (!filter_var($image, FILTER_VALIDATE_URL) || !str_starts_with(strtolower($image), 'https://')) {
+            $errorMsg = "Product image URL must be a valid https:// URL.";
+        } else {
+            $res = $cosmos->upsertProduct([
                 'id'       => $id,
                 'name'     => $name,
                 'category' => $category,
@@ -32,7 +40,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'specs'    => $specs,
                 'image'    => $image
             ]);
-            $msg = "Product '$name' saved successfully.";
+            if (!isset($res['_error'])) {
+                if ($oldCategory !== '' && $oldCategory !== $category && in_array($oldCategory, $allowedCategories, true)) {
+                    $cosmos->deleteProduct($id, $oldCategory);
+                }
+                $msg = "Product '$name' saved successfully.";
+            } else {
+                $errorMsg = "Failed to save product to Cosmos DB.";
+            }
         }
     } elseif ($action === 'delete') {
         $id       = $_POST['id'] ?? '';
@@ -82,6 +97,12 @@ require_once 'header.php';
     <?php if ($msg): ?>
         <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
             <i class="bi bi-check-circle-fill me-2"></i><?= htmlspecialchars($msg) ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    <?php endif; ?>
+    <?php if ($errorMsg): ?>
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i><?= htmlspecialchars($errorMsg) ?>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     <?php endif; ?>
@@ -172,6 +193,7 @@ require_once 'header.php';
                                 <td class="text-end">
                                     <?php if ($stg < 5): ?>
                                         <form method="POST" class="d-inline">
+                                            <?= csrfField() ?>
                                             <input type="hidden" name="action" value="advance_order">
                                             <input type="hidden" name="order_ref" value="<?= htmlspecialchars($ord['order_ref']) ?>">
                                             <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">
@@ -265,6 +287,7 @@ require_once 'header.php';
                                         <i class="bi bi-pencil-square"></i> Edit
                                     </button>
                                     <form method="POST" class="d-inline" onsubmit="return confirm('Remove this item from the store?');">
+                                        <?= csrfField() ?>
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="id" value="<?= htmlspecialchars($p['id']) ?>">
                                         <input type="hidden" name="category" value="<?= htmlspecialchars($p['category']) ?>">
@@ -292,6 +315,7 @@ require_once 'header.php';
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <form method="POST">
+                <?= csrfField() ?>
                 <div class="modal-body p-4">
                     <input type="hidden" name="action" value="upsert">
                     <input type="hidden" name="old_category" id="prod_old_category">

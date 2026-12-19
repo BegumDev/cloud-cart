@@ -54,7 +54,7 @@
 
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-center small text-secondary pt-3">
             <div>&copy; <?= date('Y') ?> CloudCart Ltd. Registered in England &amp; Wales. All rights reserved.</div>
-            <div class="mt-2 mt-md-0">PCI-DSS Compliant &bull; 256-Bit SSL Checkout &bull; Royal Mail Tracked 24</div>
+            <div class="mt-2 mt-md-0">Simulated Checkout &bull; HTTPS / TLS Encrypted &bull; Royal Mail Tracked 24</div>
         </div>
     </div>
 </footer>

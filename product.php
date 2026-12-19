@@ -31,7 +31,7 @@ if (isset($_SESSION['user_id']) && !$isAdmin) {
 }
 
 // Fetch up to 3 related products in the same department
-$allProducts = $cosmos->getAllProducts();
+$allProducts = $cosmos->getProductsByCategory($product['category']);
 $related = array_values(array_filter($allProducts, function ($p) use ($product) {
     return ($p['id'] !== $product['id']) && strcasecmp($p['category'] ?? '', $product['category'] ?? '') === 0;
 }));
@@ -113,6 +113,7 @@ require_once 'header.php';
                     <?php elseif ($stock > 0): ?>
                         <div class="d-flex gap-2">
                             <form method="POST" action="cart_action.php" class="flex-grow-1 d-flex gap-2">
+                                <?= csrfField() ?>
                                 <input type="hidden" name="action" value="set_add">
                                 <input type="hidden" name="product_id" value="<?= htmlspecialchars($product['id']) ?>">
                                 <input type="hidden" name="redirect" value="cart.php">
@@ -124,6 +125,7 @@ require_once 'header.php';
 
                             <?php if (isset($_SESSION['user_id'])): ?>
                                 <form method="POST" action="wishlist_action.php">
+                                    <?= csrfField() ?>
                                     <input type="hidden" name="product_id" value="<?= htmlspecialchars($product['id']) ?>">
                                     <input type="hidden" name="category" value="<?= htmlspecialchars($product['category']) ?>">
                                     <input type="hidden" name="redirect" value="product.php?id=<?= urlencode($product['id']) ?>&category=<?= urlencode($product['category']) ?>">

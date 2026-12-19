@@ -1,10 +1,10 @@
-# Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
-# More GitHub Actions for Azure: https://github.com/Azure/actions
-
 name: Build and deploy PHP app to Azure Web App - cloudcart-web
 
 on:
   push:
+    branches:
+      - 'main'
+  pull_request:
     branches:
       - 'main'
   workflow_dispatch:
@@ -13,7 +13,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: read #This is required for actions/checkout
+      contents: read
 
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +22,9 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
+
+      - name: PHP syntax check (lint)
+        run: find . -name "*.php" -exec sh -c 'fail=0; for f; do php -l "$f" || fail=1; done; exit $fail' _ {} +
 
       - name: Check if composer.json exists
         id: check_files
@@ -33,8 +36,8 @@ jobs:
         if: steps.check_files.outputs.files_exists == 'true'
         run: composer validate --no-check-publish && composer install --prefer-dist --no-progress
 
-
       - name: Upload artifact for deployment job
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: php-app
@@ -43,13 +46,14 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     needs: build
-    
+    if: github.event_name != 'pull_request'
+
     steps:
       - name: Download artifact from build job
         uses: actions/download-artifact@v4
         with:
           name: php-app
-      
+
       - name: 'Deploy to Azure Web App'
         uses: azure/webapps-deploy@v3
         id: deploy-to-webapp

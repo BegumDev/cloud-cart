@@ -36,6 +36,7 @@ require_once 'header.php';
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <span class="fw-bold text-dark fs-5">£<?= number_format((float)$p['price'], 2) ?></span>
                                 <form method="POST" action="wishlist_action.php">
+                                    <?= csrfField() ?>
                                     <input type="hidden" name="product_id" value="<?= htmlspecialchars($p['id']) ?>">
                                     <input type="hidden" name="category" value="<?= htmlspecialchars($p['category']) ?>">
                                     <input type="hidden" name="redirect" value="wishlist.php">
@@ -44,6 +45,7 @@ require_once 'header.php';
                             </div>
                             <?php if ((int)($p['stock'] ?? 0) > 0): ?>
                                 <form method="POST" action="cart_action.php">
+                                    <?= csrfField() ?>
                                     <input type="hidden" name="action" value="add">
                                     <input type="hidden" name="product_id" value="<?= htmlspecialchars($p['id']) ?>">
                                     <input type="hidden" name="redirect" value="cart.php">

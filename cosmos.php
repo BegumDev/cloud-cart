@@ -5,10 +5,19 @@ class CosmosClient {
     private string $db = 'cloud-cart-catalog';
     private string $container = 'products';
     public ?string $lastError = null;
+    private string $cacheFile;
+    private int $cacheTtl = 30;
 
     public function __construct() {
         $this->endpoint = rtrim((string)getenv('COSMOS_ENDPOINT'), '/');
-        $this->key      = (string)getenv('COSMOS_KEY');
+        $this->key       = (string)getenv('COSMOS_KEY');
+        $this->cacheFile = sys_get_temp_dir() . '/cloudcart_products_cache.json';
+    }
+
+    private function invalidateCache(): void {
+        if (is_file($this->cacheFile)) {
+            @unlink($this->cacheFile);
+        }
     }
 
     public function isConfigured(): bool {
@@ -43,7 +52,10 @@ class CosmosClient {
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER     => $headers,
             CURLOPT_TIMEOUT        => 10,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
         ]);
+        $this->lastError = null;
 
         if ($body !== null) {
             curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
@@ -64,6 +76,14 @@ class CosmosClient {
     }
 
     public function getAllProducts(): array {
+        $this->lastError = null;
+        if (is_file($this->cacheFile) && (time() - filemtime($this->cacheFile)) < $this->cacheTtl) {
+            $cached = json_decode((string)@file_get_contents($this->cacheFile), true);
+            if (is_array($cached)) {
+                return $cached;
+            }
+        }
+
         $resId = "dbs/{$this->db}/colls/{$this->container}";
         $path  = "/$resId/docs";
         $payload = json_encode(['query' => 'SELECT * FROM c']);
@@ -74,6 +94,23 @@ class CosmosClient {
             'x-ms-documentdb-query-enablecrosspartition: True'
         ]);
 
+        $docs = $res['Documents'] ?? [];
+        if ($this->lastError === null && !empty($docs)) {
+            @file_put_contents($this->cacheFile, json_encode($docs), LOCK_EX);
+        }
+        return $docs;
+    }
+
+    public function getProductsByCategory(string $category): array {
+        $resId   = "dbs/{$this->db}/colls/{$this->container}";
+        $payload = json_encode(['query' => 'SELECT * FROM c']);
+        $pk      = json_encode([$category]);
+        $res = $this->request('POST', "/$resId/docs", 'docs', $resId, $payload, [
+            'Content-Type: application/query+json',
+            'x-ms-documentdb-isquery: True',
+            'x-ms-documentdb-query-enablecrosspartition: False',
+            "x-ms-documentdb-partitionkey: $pk"
+        ]);
         return $res['Documents'] ?? [];
     }
 
@@ -101,11 +138,13 @@ class CosmosClient {
         $path  = "/$resId/docs";
         $pk    = json_encode([$product['category']]);
 
-        return $this->request('POST', $path, 'docs', $resId, json_encode($product), [
+        $res = $this->request('POST', $path, 'docs', $resId, json_encode($product), [
             "x-ms-documentdb-partitionkey: $pk",
             "x-ms-documentdb-is-upsert: True",
             "Content-Type: application/json"
         ]);
+        $this->invalidateCache();
+        return $res;
     }
 
     public function deleteProduct(string $id, string $category): bool {
@@ -116,13 +155,14 @@ class CosmosClient {
         $res = $this->request('DELETE', $path, 'docs', $resId, null, [
             "x-ms-documentdb-partitionkey: $pk"
         ]);
+        $this->invalidateCache();
 
         return !isset($res['_error']);
     }
 
-    public function seedSampleTechProducts(): void {
+    public function seedSampleTechProducts(?array $existing = null): void {
         if (!$this->isConfigured()) return;
-        $existing = $this->getAllProducts();
+        $existing = $existing ?? $this->getAllProducts();
         if ($this->lastError !== null) return;
 
         // Skip seeding once the expanded 50+ catalogue is already in Cosmos DB

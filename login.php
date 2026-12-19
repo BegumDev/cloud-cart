@@ -3,25 +3,32 @@ require_once 'db.php';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $loginInput = trim($_POST['login_id'] ?? '');
-    $password   = $_POST['password'] ?? '';
-
-    $stmt = $pdo->prepare("SELECT * FROM Users WHERE username = ? OR email = ?");
-    $stmt->execute([$loginInput, $loginInput]);
-    $user = $stmt->fetch();
-
-    if ($user && password_verify($password, $user['password_hash'])) {
-        if (empty($user['totp_secret'])) {
-            $newSecret = generateTotpSecret();
-            $pdo->prepare("UPDATE Users SET totp_secret = ? WHERE user_id = ?")->execute([$newSecret, $user['user_id']]);
-            $_SESSION['setup_totp_secret'] = $newSecret;
-            $_SESSION['setup_totp_email']  = $user['username'];
-        }
-        $_SESSION['pending_mfa_user_id'] = $user['user_id'];
-        header("Location: verify_mfa.php");
-        exit();
+    verifyCsrf();
+    if (!checkRateLimit('login', 5, 300)) {
+        $error = "Too many failed sign-in attempts. Please wait 5 minutes and try again.";
     } else {
-        $error = "Invalid username/email or password.";
+        $loginInput = trim($_POST['login_id'] ?? '');
+        $password   = $_POST['password'] ?? '';
+
+        $stmt = $pdo->prepare("SELECT * FROM Users WHERE username = ? OR email = ?");
+        $stmt->execute([$loginInput, $loginInput]);
+        $user = $stmt->fetch();
+
+        if ($user && password_verify($password, $user['password_hash'])) {
+            clearRateLimit('login');
+            if (empty($user['totp_secret'])) {
+                $newSecret = generateTotpSecret();
+                $pdo->prepare("UPDATE Users SET totp_secret = ? WHERE user_id = ?")->execute([$newSecret, $user['user_id']]);
+                $_SESSION['setup_totp_secret'] = $newSecret;
+                $_SESSION['setup_totp_email']  = $user['username'];
+            }
+            $_SESSION['pending_mfa_user_id'] = $user['user_id'];
+            header("Location: verify_mfa.php");
+            exit();
+        } else {
+            recordFailedAttempt('login', 300);
+            $error = "Invalid username/email or password.";
+        }
     }
 }
 
@@ -38,6 +45,7 @@ require_once 'header.php';
         <div class="p-4 bg-white">
             <?php if ($error): ?><div class="alert alert-danger small"><?= htmlspecialchars($error) ?></div><?php endif; ?>
             <form method="POST">
+                <?= csrfField() ?>
                 <div class="mb-3">
                     <label class="form-label fw-semibold small">Username or Email</label>
                     <input type="text" name="login_id" class="form-control" placeholder="Enter username or email" required autofocus>

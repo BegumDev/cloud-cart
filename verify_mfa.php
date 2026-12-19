@@ -5,40 +5,48 @@ if (!isset($_SESSION['pending_mfa_user_id'])) {
     exit();
 }
 
-$error = '';
+$error  = '';
 $userId = $_SESSION['pending_mfa_user_id'];
 
 $stmt = $pdo->prepare("SELECT * FROM Users WHERE user_id = ?");
 $stmt->execute([$userId]);
 $user = $stmt->fetch();
 
-if (!$user) {
+if (!$user || empty($user['totp_secret'])) {
+    unset($_SESSION['pending_mfa_user_id']);
     header("Location: login.php");
     exit();
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $enteredCode = trim($_POST['mfa_code'] ?? '');
-
-    if (verifyTotpCode($user['totp_secret'], $enteredCode)) {
-        session_regenerate_id(true);
-        unset($_SESSION['pending_mfa_user_id'], $_SESSION['setup_totp_secret'], $_SESSION['setup_totp_email']);
-
-        $_SESSION['user_id']   = $user['user_id'];
-        $_SESSION['full_name'] = $user['full_name'];
-        $_SESSION['role']      = $user['role'];
-
-        header($user['role'] === 'admin' ? "Location: admin.php" : "Location: index.php");
-        exit();
+    verifyCsrf();
+    if (!checkRateLimit('mfa', 5, 300)) {
+        $error = "Too many invalid codes. Please wait 5 minutes and try again.";
     } else {
-        $error = "Invalid Authenticator code. Please wait for the next 30-second code and try again.";
+        $enteredCode = trim($_POST['mfa_code'] ?? '');
+
+        if (verifyTotpCode((string)$user['totp_secret'], $enteredCode)) {
+            clearRateLimit('mfa');
+            session_regenerate_id(true);
+            unset($_SESSION['pending_mfa_user_id'], $_SESSION['setup_totp_secret'], $_SESSION['setup_totp_email']);
+
+            $_SESSION['user_id']   = $user['user_id'];
+            $_SESSION['full_name'] = $user['full_name'];
+            $_SESSION['role']      = $user['role'];
+
+            header($user['role'] === 'admin' ? "Location: admin.php" : "Location: index.php");
+            exit();
+        } else {
+            recordFailedAttempt('mfa', 300);
+            $error = "Invalid Authenticator code. Please wait for the next 30-second code and try again.";
+        }
     }
 }
 
-$setupQr = '';
-if (!empty($_SESSION['setup_totp_secret'])) {
-    $otpauth = "otpauth://totp/" . rawurlencode("CloudCart:" . $_SESSION['setup_totp_email']) . "?secret=" . $_SESSION['setup_totp_secret'] . "&issuer=" . rawurlencode("CloudCart");
-    $setupQr = "https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=" . urlencode($otpauth);
+$setupSecret  = (string)($_SESSION['setup_totp_secret'] ?? '');
+$setupOtpAuth = '';
+if ($setupSecret !== '') {
+    $setupOtpAuth = "otpauth://totp/" . rawurlencode("CloudCart:" . ($_SESSION['setup_totp_email'] ?? '')) . "?secret=" . $setupSecret . "&issuer=" . rawurlencode("CloudCart");
 }
 
 $pageTitle = 'CloudCart UK – Two-Factor Verification';
@@ -52,18 +60,20 @@ require_once 'header.php';
             <p class="small text-light opacity-75 mb-0">Enter the 6-digit code from your Authenticator app</p>
         </div>
         <div class="p-4 bg-white">
-            <?php if ($setupQr): ?>
+            <?php if ($setupSecret !== ''): ?>
                 <div class="alert alert-warning small">
-                    <strong>First-Time 2FA Setup:</strong> Scan this QR code in your Authenticator app now:
+                    <strong>First-Time 2FA Setup:</strong> Enter this key in your Authenticator app (kept local, never sent to a third-party QR API):
                     <div class="text-center mt-2">
-                        <img src="<?= htmlspecialchars($setupQr) ?>" alt="Setup QR" class="img-thumbnail">
-                        <div class="mt-1">Key: <code><?= htmlspecialchars($_SESSION['setup_totp_secret']) ?></code></div>
+                        <code id="totpKey" class="fs-6 fw-bold d-block"><?= htmlspecialchars($setupSecret) ?></code>
+                        <button type="button" class="btn btn-outline-secondary btn-sm mt-2" onclick="navigator.clipboard.writeText(document.getElementById('totpKey').textContent).then(() => { this.textContent = 'Copied!'; })">Copy Key</button>
+                        <div class="mt-2 small text-break"><code><?= htmlspecialchars($setupOtpAuth) ?></code></div>
                     </div>
                 </div>
             <?php endif; ?>
 
             <?php if ($error): ?><div class="alert alert-danger small"><?= htmlspecialchars($error) ?></div><?php endif; ?>
             <form method="POST">
+                <?= csrfField() ?>
                 <div class="mb-4">
                     <label class="form-label fw-semibold small">6-Digit Authenticator Code</label>
                     <input type="text" name="mfa_code" class="form-control text-center fs-4 fw-bold" maxlength="6" placeholder="000000" required autofocus>
