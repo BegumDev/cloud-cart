@@ -1,5 +1,11 @@
 <?php
 require_once 'db.php';
+
+if (isset($_SESSION['user_id'])) {
+    header(($_SESSION['role'] ?? '') === 'admin' ? "Location: admin.php" : "Location: index.php");
+    exit();
+}
+
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -23,6 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['setup_totp_email']  = $user['username'];
             }
             $_SESSION['pending_mfa_user_id'] = $user['user_id'];
+            session_write_close();
             header("Location: verify_mfa.php");
             exit();
         } else {

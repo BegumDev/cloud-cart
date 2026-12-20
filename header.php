@@ -3,7 +3,7 @@ require_once 'db.php';
 $pageTitle   = $pageTitle ?? 'CloudCart – Flagship Computing & Tech Store';
 $activeCat   = $category ?? '';
 $categories  = ['All', 'Laptops', 'Audio', 'Monitors', 'Accessories'];
-$isAdmin     = (($_SESSION['role'] ?? '') === 'admin');
+$isAdmin     = isset($_SESSION['user_id']) && (($_SESSION['role'] ?? '') === 'admin');
 $onAdminPage = (basename($_SERVER['PHP_SELF']) === 'admin.php');
 $cartCount   = array_sum($_SESSION['cart'] ?? []);
 
