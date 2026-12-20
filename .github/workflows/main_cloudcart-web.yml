@@ -16,7 +16,10 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -25,6 +28,21 @@ jobs:
 
       - name: PHP syntax check (lint)
         run: find . -name "*.php" -exec sh -c 'fail=0; for f; do php -l "$f" || fail=1; done; exit $fail' _ {} +
+
+      - name: Security helper & regression tests
+        run: php tests/security_test.php
+
+      - name: Secret scan (Gitleaks)
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/repo" \
+            --entrypoint sh zricethezav/gitleaks:latest \
+            -c 'git config --global --add safe.directory /repo && gitleaks detect --source=/repo --redact --exit-code 1'
+
+      - name: SAST scan (Semgrep)
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/src" -w /src \
+            semgrep/semgrep:latest \
+            semgrep scan --config auto --severity ERROR --error --exclude tests
 
       - name: Check if composer.json exists
         id: check_files
@@ -41,7 +59,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: php-app
-          path: .
+          path: |
+            .
+            !tests/
+            !.github/
+            !.git/
 
   deploy:
     runs-on: ubuntu-latest
@@ -54,7 +76,7 @@ jobs:
         with:
           name: php-app
 
-      - name: 'Deploy to Azure Web App'
+      - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v3
         id: deploy-to-webapp
         with:
@@ -62,3 +84,24 @@ jobs:
           slot-name: 'Production'
           package: .
           publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_218474F4A2BA4B0AA89826707EAF8E46 }}
+
+      - name: Post-deploy smoke test (HTTP 200 & security headers)
+        run: |
+          URL="https://cloudcart-web-b3apf9czauf6bpen.switzerlandnorth-01.azurewebsites.net/index.php"
+          for attempt in 1 2 3 4 5 6; do
+            code=$(curl -sS -D /tmp/headers.txt -o /dev/null -w '%{http_code}' "$URL" || true)
+            echo "Attempt $attempt: HTTP $code"
+            if [ "$code" = "200" ]; then
+              break
+            fi
+            sleep 10
+          done
+          test "$code" = "200"
+          for hdr in strict-transport-security x-frame-options x-content-type-options content-security-policy referrer-policy permissions-policy; do
+            if grep -qi "^${hdr}:" /tmp/headers.txt; then
+              echo "OK header: $hdr"
+            else
+              echo "MISSING header: $hdr"
+              exit 1
+            fi
+          done
