@@ -1,7 +1,7 @@
 <?php
 $isHttps = (
     (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
-    (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ||
+    (strtolower(trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0])) === 'https') ||
     ((string)($_SERVER['SERVER_PORT'] ?? '') === '443')
 );
 

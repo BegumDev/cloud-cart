@@ -5,7 +5,7 @@ require_once 'cosmos.php';
 $cosmos   = new CosmosClient();
 $id       = trim($_GET['id'] ?? '');
 $catHint  = trim($_GET['category'] ?? '');
-$isAdmin  = (($_SESSION['role'] ?? '') === 'admin');
+$isAdmin  = isset($_SESSION['user_id']) && (($_SESSION['role'] ?? '') === 'admin');
 
 if ($id === '') {
     header("Location: index.php");
@@ -136,7 +136,20 @@ require_once 'header.php';
                             <?php endif; ?>
                         </div>
                     <?php else: ?>
-                        <button class="btn btn-outline-secondary w-100 py-2" disabled>Currently Unavailable</button>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-outline-secondary flex-grow-1 py-2" disabled>Currently Unavailable</button>
+                            <?php if (isset($_SESSION['user_id'])): ?>
+                                <form method="POST" action="wishlist_action.php">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="product_id" value="<?= htmlspecialchars($product['id']) ?>">
+                                    <input type="hidden" name="category" value="<?= htmlspecialchars($product['category']) ?>">
+                                    <input type="hidden" name="redirect" value="product.php?id=<?= urlencode($product['id']) ?>&category=<?= urlencode($product['category']) ?>">
+                                    <button type="submit" class="btn btn-outline-secondary h-100 px-3" title="<?= $inWishlist ? 'Remove from Wishlist' : 'Save to Wishlist' ?>">
+                                        <i class="bi <?= $inWishlist ? 'bi-heart-fill text-danger' : 'bi-heart' ?> fs-5"></i>
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
                     <?php endif; ?>
                 </div>
 

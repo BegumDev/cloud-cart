@@ -15,7 +15,7 @@ $sort      = trim($_GET['sort'] ?? 'featured');
 $inStock   = (($_GET['in_stock'] ?? '') === '1');
 $page      = max(1, (int)($_GET['page'] ?? 1));
 $perPage   = 12;
-$isAdmin   = (($_SESSION['role'] ?? '') === 'admin');
+$isAdmin   = isset($_SESSION['user_id']) && (($_SESSION['role'] ?? '') === 'admin');
 
 $filtered = array_values(array_filter($allProducts, function ($p) use ($search, $category, $inStock) {
     $matchesCat   = ($category === 'All' || strcasecmp($p['category'] ?? '', $category) === 0);
