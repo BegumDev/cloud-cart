@@ -1,7 +1,11 @@
 <?php
 require_once 'db.php';
 if (!isset($_SESSION['pending_mfa_user_id'])) {
-    header("Location: login.php");
+    if (isset($_SESSION['user_id'])) {
+        header(($_SESSION['role'] ?? '') === 'admin' ? "Location: admin.php" : "Location: index.php");
+    } else {
+        header("Location: login.php");
+    }
     exit();
 }
 
@@ -34,6 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['full_name'] = $user['full_name'];
             $_SESSION['role']      = $user['role'];
 
+            session_write_close();
             header($user['role'] === 'admin' ? "Location: admin.php" : "Location: index.php");
             exit();
         } else {
@@ -72,7 +77,7 @@ require_once 'header.php';
             <?php endif; ?>
 
             <?php if ($error): ?><div class="alert alert-danger small"><?= htmlspecialchars($error) ?></div><?php endif; ?>
-            <form method="POST">
+            <form method="POST" onsubmit="const b = this.querySelector('button[type=submit]'); if (b.disabled) return false; b.disabled = true; b.innerHTML = 'Verifying…';">
                 <?= csrfField() ?>
                 <div class="mb-4">
                     <label class="form-label fw-semibold small">6-Digit Authenticator Code</label>

@@ -1,5 +1,11 @@
 <?php
 require_once 'db.php';
+
+if (isset($_SESSION['user_id'])) {
+    header(($_SESSION['role'] ?? '') === 'admin' ? "Location: admin.php" : "Location: index.php");
+    exit();
+}
+
 $error   = '';
 $secret  = '';
 $otpauth = '';
