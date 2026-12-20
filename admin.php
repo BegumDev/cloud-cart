@@ -50,10 +50,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     } elseif ($action === 'delete') {
-        $id       = $_POST['id'] ?? '';
-        $category = $_POST['category'] ?? '';
-        if ($id && $category && $cosmos->deleteProduct($id, $category)) {
+        $id       = trim($_POST['id'] ?? '');
+        $category = trim($_POST['category'] ?? '');
+        if ($id === '' || !in_array($category, $allowedCategories, true)) {
+            $errorMsg = "Invalid product ID or department.";
+        } elseif ($cosmos->deleteProduct($id, $category)) {
             $msg = "Product removed from store inventory.";
+        } else {
+            $errorMsg = "Failed to delete product from Cosmos DB.";
         }
     } elseif ($action === 'advance_order') {
         $orderRef = trim($_POST['order_ref'] ?? '');
@@ -62,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($res && !empty($res['ok'])) {
                 $msg = "Royal Mail scan dispatched via Python Azure Function for {$orderRef}: " . ($res['status'] ?? 'Updated');
             } else {
-                $msg = "Unable to reach fulfillment function for {$orderRef}.";
+                $errorMsg = "Unable to reach fulfillment function for {$orderRef}.";
             }
         }
     }

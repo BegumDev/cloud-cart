@@ -252,7 +252,7 @@ require_once 'header.php';
                                 <div class="d-flex justify-content-between align-items-center mb-2">
                                     <span class="small fw-bold">Payment Method</span>
                                     <span class="text-muted" style="font-size: 0.75rem;">
-                                        <i class="bi bi-shield-lock-fill text-success me-1"></i>256-Bit SSL
+                                        <i class="bi bi-shield-lock-fill text-success me-1"></i>TLS Encrypted
                                     </span>
                                 </div>
 

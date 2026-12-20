@@ -17,17 +17,20 @@ function triggerOrderFulfillment(string $orderRef, string $action = 'init'): ?ar
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
         CURLOPT_POSTFIELDS     => $payload,
-        CURLOPT_TIMEOUT        => 12
+        CURLOPT_TIMEOUT        => 12,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2
     ]);
 
     $response = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlErr  = curl_error($ch);
     curl_close($ch);
 
     if ($httpCode >= 200 && $httpCode < 300 && $response) {
         return json_decode($response, true);
     }
 
-    error_log("Azure Function call failed ($httpCode): $response");
+    error_log("Azure Function call failed (HTTP $httpCode, $curlErr): $response");
     return null;
 }
